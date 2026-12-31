@@ -42,8 +42,8 @@ jobs:
             echo "::error::Release signing secrets missing. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in Settings > Secrets and variables > Actions."
             exit 1
           fi
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | sed 's/^KEYSTORE_BASE64=//' > "$RUNNER_TEMP/keystore.b64"
-          base64 -d "$RUNNER_TEMP/keystore.b64" > "$RUNNER_TEMP/golbegol-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" > "$RUNNER_TEMP/keystore-raw.txt"
+          python3 -c "import re,base64,os; s=open(os.environ['RUNNER_TEMP']+'/keystore-raw.txt').read(); t=max(re.findall(r'[A-Za-z0-9+/=]{100,}',s),key=len); open(os.environ['RUNNER_TEMP']+'/golbegol-release.jks','wb').write(base64.b64decode(t))"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/golbegol-release.jks" >> "$GITHUB_ENV"
 
       - name: Set up JDK 21
