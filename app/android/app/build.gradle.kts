@@ -9,7 +9,11 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 fun signingValue(prop: String, env: String): String? =
-    (keystoreProperties[prop] as String?) ?: System.getenv(env)
+    ((keystoreProperties[prop] as String?) ?: System.getenv(env))
+        ?.trim()
+        ?.removePrefix("Secret:")
+        ?.trim()
+        ?.replace(Regex("\\s+"), "")
 
 plugins {
     id("com.android.application")
