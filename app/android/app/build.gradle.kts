@@ -1,3 +1,16 @@
+import java.util.Properties
+import java.io.FileInputStream
+
+// Release signing: credentials come from key.properties (local, gitignored)
+// or environment variables (CI secrets). Never hardcode passwords here.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+fun signingValue(prop: String, env: String): String? =
+    (keystoreProperties[prop] as String?) ?: System.getenv(env)
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -32,11 +45,33 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val storePath = signingValue("storeFile", "KEYSTORE_PATH")
+            if (storePath != null) {
+                storeFile = file(storePath)
+                storePassword = signingValue("storePassword", "KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Real release signing when credentials are present (CI secrets or
+            // local key.properties). Debug fallback only for local dev builds
+            // without the keystore; CI sets REQUIRE_RELEASE_SIGNING=1 so a
+            // missing secret fails the build instead of silently debug-signing.
+            val hasReleaseKey = signingValue("storeFile", "KEYSTORE_PATH") != null
+            if (!hasReleaseKey && System.getenv("REQUIRE_RELEASE_SIGNING") == "1") {
+                throw GradleException("Release signing secrets are missing (KEYSTORE_BASE64/KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD). Refusing to debug-sign a release APK.")
+            }
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
