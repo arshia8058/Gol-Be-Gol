@@ -115,14 +115,14 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION }}-test
-          name: Gol-Be-Gol v${{ env.VERSION }} (test)
-          prerelease: true
+          tag_name: v${{ env.VERSION }}
+          name: Gol-Be-Gol v${{ env.VERSION }}
+          prerelease: false
           body: |
-            نسخه آزمایشی گل‌به‌گل — APK ریلیز با امضای واقعی (release signing).
+            گل‌به‌گل — APK ریلیز با امضای واقعی (release signing).
             اگر نسخه قدیمی (امضای دیباگ) روی گوشی است، اول حذفش کنید؛ از این نسخه به بعد آپدیت بدون حذف نصب می‌شود.
             بیشتر گوشی‌ها: arm64-v8a — گوشی قدیمی: armeabi-v7a — مطمئن نیستید: universal.
-            Test build of Gol-Be-Gol — release-signed APK (arm64-v8a / armeabi-v7a / universal).
+            Gol-Be-Gol — release-signed APK (arm64-v8a / armeabi-v7a / universal).
           files: |
             gol-be-gol-*.apk
             gol-be-gol-*.apk.sha256
