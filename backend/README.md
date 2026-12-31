@@ -26,7 +26,7 @@ JavaScript, no dependencies. App base URL: your deployed Worker URL
 
 | Route | Description |
 |---|---|
-| `GET /v1/health` | `{ok:true, configured:boolean}` — works even without the secret |
+| `GET /v1/health` | `{ok:true, configured:boolean, sources:{bsd:boolean,pitchapi:boolean}}` — works even without any secret; `sources` says which complementary keys are set (booleans only, never values) |
 | `GET /v1/fixtures?date=YYYY-MM-DD` | Major leagues only (Iran, EPL, La Liga, Serie A, Bundesliga, Ligue 1, UCL), grouped by league |
 | `GET /v1/live` | All live matches, major leagues first |
 | `GET /v1/leagues` | The 7 major leagues with resolved ids |
@@ -37,6 +37,7 @@ JavaScript, no dependencies. App base URL: your deployed Worker URL
 | `GET /v1/players/top?stat=rating\|goals\|assists&leagueId=` | Top players by stat. Upstream has no league filter, so with `leagueId` the global top list is filtered by that league's teams (goals/assists fall back to league top scorers, which have no player ids upstream) |
 | `GET /v1/news` / `GET /v1/news?topic=transfers` | ESPN Soccer RSS headlines (see News below). `topic=transfers` is a keyword filter on titles, labeled `kind:"news-filtered"` — not structured transfer data |
 | `GET /v1/fantasy/pool?leagueId=` | Fantasy player pool with **virtual** prices (see Fantasy below) |
+| `GET /v1/match/advanced?date=&home=&away=&status=` | Shot map / xG / momentum / ratings / heatmap from BSD + PitchAPI (see Advanced below); always 200 with honest empty sections + `reason` when unavailable |
 | `GET /v1/version` | `{apiVersion:2, configured, features:[…]}` (app updates use GitHub Releases, not this) |
 | `GET /v1/league?id=` | League + standings + past/upcoming fixtures + top scorers (subcall failure -> empty section) |
 | `GET /v1/team?id=` | Team + `coach` + squad (`players`, with id/image/nationality) + upcoming `fixtures` + recent `results` + season `stats` (or `null`) |
@@ -62,8 +63,10 @@ league resolution 24h · fixtures today 180s / past 6h / future 1h · live 30s �
 standings (+form/zones) 30m · match detail 60s, head-to-head 6h · search 1h ·
 league detail: meta/top scorers 1h, fixtures/standings 30m · team detail:
 meta/squad/stats 1h, coach 6h, fixtures/results 30m · player + top players 6h ·
-news 30m · fantasy pool 12h (whole pool) · ws-token never cached. This keeps
-the free GOAL API quota (1,000 requests/day) safe.
+news 30m · fantasy pool 12h (whole pool) · ws-token never cached · advanced:
+live shots/momentum/ratings 45s, finished 6h, heatmap 6h, match mapping 24h
+(negative `no_match` 10m live / 6h finished). This keeps the free GOAL API
+quota (1,000 requests/day) and the BSD/PitchAPI quotas safe.
 
 ## News / اخبار
 
@@ -90,16 +93,65 @@ not real market values and must not be presented as such.
 قیمت‌ها مجازی‌اند و از آمار واقعی با فرمول مشخص ساخته می‌شوند؛ ارزش واقعی
 بازار نیستند.
 
-Not available upstream (free plan / not in API): xG, shot maps, heatmaps,
-structured transfers, odds, predictions. Lineup player ratings are also not
-in the upstream LineupEntry schema, so lineup `rating` is `null` unless
-upstream adds it.
+Not available from GOAL upstream (free plan / not in API): xG, shot maps,
+heatmaps, structured transfers, odds, predictions — xG/shot maps/heatmaps
+come from the complementary BSD/PitchAPI sources instead (see Advanced).
+Lineup player ratings are also not in the GOAL LineupEntry schema, so lineup
+`rating` is `null` unless upstream adds it (match ratings live in
+`/v1/match/advanced`).
+
+## Advanced match data (BSD + PitchAPI) / داده پیشرفته
+
+`GET /v1/match/advanced?date=YYYY-MM-DD&home=<name>&away=<name>&status=<scheduled|live|halftime|finished|...>`
+returns shot map, team xG, momentum, player ratings and a heatmap from two
+complementary free sources — Bzzoiro Sports Data (BSD,
+`sports.bzzoiro.com`, `Authorization: Token …`) and PitchAPI
+(`api.pitchapi.dev`, `X-API-KEY: …`) — because GOAL API has none of these.
+Keys are Worker secrets `BSD_API_KEY` / `PITCHAPI_KEY`, set by the account
+holder in the Cloudflare dashboard (Settings → Variables and Secrets → Add →
+type **Secret**); never in the app, repo, or chat. Missing keys are an honest
+empty state, not an error: the route always answers 200 with
+`{configured:{bsd,pitchapi}, matched:{bsd,pitchapi}, reason, shots, momentum,
+ratings, heatmap, xg:{home,away}, sourcesUsed}` and `reason` one of
+`null` (data present), `not_configured`, `not_finished` (scheduled — no quota
+spent), `no_match`, `no_data`, `upstream_error`.
+
+Matching is by date (±1 day) plus **both** team names confidently matching
+(normalized exact / known aliases / strong token overlap, same home/away
+orientation; women/youth/reserve sides never match the senior side). A wrong
+fixture is never attached. BSD is primary, including live (45s cache);
+PitchAPI is queried **only for finished matches** (free plan has no live),
+its 16×12 heatmap is preferred, and its shots/momentum/ratings only fill
+gaps BSD left. BSD heatmaps exist only for finished main-competition
+matches, hours after full time, and are the heatmap fallback. Neither
+source covers the Iranian league with shot/heatmap data today, so those
+matches honestly return `no_match`/empty. **PitchAPI data must never feed
+Fantasy scoring** (its terms bar daily-fantasy use) — advanced data is
+display-only and the fantasy pool does not read it.
+
+Coordinate contract: shot `x`/`y` are 0–100 **attacking-normalized for both
+sides** (x toward the attacked goal, 100 = goal line; away shots are not
+mirrored). Note BSD's live shotmap actually measures x *from* the attacked
+goal (penalties at x=11.5) despite its schema claiming the opposite; the
+backend mirrors it. Shot `outcome` is one of
+`goal|saved|blocked|off_target` (or `null`). Heatmap cells are `x` 0..cols-1 from own goal (left) to attacked
+goal (right) per side, `y` 0..rows-1. Momentum `value` is −100..100,
+**positive = home pressure** (BSD's unbounded index is scaled per match;
+PitchAPI's fractional series is scaled ×100).
+
+دادهٔ پیشرفته (شات‌مپ، xG، مومنتوم، ریتینگ، هیت‌مپ) از BSD و PitchAPI
+می‌آید؛ کلیدها فقط سکرت ورکرند و صاحب حساب خودش در داشبورد کلادفلر
+می‌گذارد. نبودن کلید یعنی بخش خالیِ صادقانه با `reason`، نه دادهٔ ساختگی.
+PitchAPI فقط برای بازی تمام‌شده استفاده می‌شود و داده‌اش هرگز وارد
+امتیازدهی فانتزی نمی‌شود.
 
 ## Environment variables / متغیرها
 
 | Name | Required | Purpose |
 |---|---|---|
 | `GOAL_API_KEY` | **yes** | GOAL API key (Worker secret only) |
+| `BSD_API_KEY` | for advanced | Bzzoiro Sports Data key (Worker secret only); unset -> `sources.bsd:false`, advanced sections from BSD stay empty |
+| `PITCHAPI_KEY` | for advanced | PitchAPI key (Worker secret only); unset -> `sources.pitchapi:false` |
 | `WEBHOOK_SECRET` | for push | Shared secret; GOAL webhook must send it as header `X-Webhook-Secret`. Unset -> webhook route `503 not_configured` |
 | `FCM_SERVICE_ACCOUNT_JSON` | for push | Firebase service-account JSON (whole file content) as a Worker secret. Unset -> webhook `503 fcm_not_configured`, nothing is sent |
 
@@ -152,7 +204,7 @@ npx wrangler secret put GOAL_API_KEY
 
 # 4) Verify
 curl https://your-backend.example.workers.dev/v1/health
-# -> {"ok":true,"configured":true}
+# -> {"ok":true,"configured":true,"sources":{"bsd":false,"pitchapi":false}}
 curl "https://your-backend.example.workers.dev/v1/fixtures?date=2026-12-30"
 ```
 

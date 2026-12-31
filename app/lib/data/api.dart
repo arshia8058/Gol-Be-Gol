@@ -22,11 +22,19 @@ class ApiException implements Exception {
 /// Thin client for the normalized backend. Every call has a timeout and one
 /// automatic retry on transient failures (weak-internet friendly).
 class Api {
-  Api({http.Client? client, this.base = apiBase})
-    : _client = client ?? http.Client();
+  Api({http.Client? client, this.base = apiBase, DateTime Function()? now})
+    : _client = client ?? http.Client(),
+      _now = now ?? DateTime.now;
 
   final http.Client _client;
   final String base;
+  final DateTime Function() _now;
+
+  // In-memory cache for advanced match data, keyed by date+teams+status so
+  // a status change (live -> finished) refetches. In-flight requests are
+  // shared so the four advanced tabs trigger one network call.
+  final Map<String, ({AdvancedMatch data, DateTime at})> _advancedCache = {};
+  final Map<String, Future<AdvancedMatch>> _advancedInFlight = {};
 
   static const _timeout = Duration(seconds: 15);
 
@@ -156,6 +164,69 @@ class Api {
       '/v1/fantasy/pool?leagueId=${Uri.encodeQueryComponent(leagueId)}',
     );
     return FantasyPool.fromJson(j);
+  }
+
+  /// Advanced match data (shot map / momentum / ratings / heatmap) from
+  /// BSD + PitchAPI via the backend. Matched by kickoff date (UTC) and the
+  /// English team names. Cached in memory: live 60s, finished long (but
+  /// only 20 min while the post-match heatmap is still missing, since it
+  /// can appear hours after full time), scheduled 5 min. [force] bypasses
+  /// the cache (pull-to-refresh / retry). Display-only data: it must never
+  /// feed fantasy scoring.
+  Future<AdvancedMatch> matchAdvanced({
+    required DateTime? kickoffUtc,
+    required String homeName,
+    required String awayName,
+    required MatchStatus status,
+    bool force = false,
+  }) {
+    final date = dateKey((kickoffUtc ?? _now()).toUtc());
+    final key =
+        '$date|${homeName.toLowerCase()}|'
+        '${awayName.toLowerCase()}|${status.name}';
+    if (!force) {
+      final hit = _advancedCache[key];
+      if (hit != null &&
+          _now().difference(hit.at) < _advancedTtl(status, hit.data)) {
+        return Future.value(hit.data);
+      }
+      final pending = _advancedInFlight[key];
+      if (pending != null) return pending;
+    }
+    final future = () async {
+      final j = await _get(
+        '/v1/match/advanced?date=$date'
+        '&home=${Uri.encodeQueryComponent(homeName)}'
+        '&away=${Uri.encodeQueryComponent(awayName)}'
+        '&status=${status.name}',
+      );
+      final data = AdvancedMatch.fromJson(j);
+      _advancedCache[key] = (data: data, at: _now());
+      return data;
+    }();
+    _advancedInFlight[key] = future;
+    return future.whenComplete(() {
+      if (identical(_advancedInFlight[key], future)) {
+        _advancedInFlight.remove(key);
+      }
+    });
+  }
+
+  Duration _advancedTtl(MatchStatus status, AdvancedMatch data) =>
+      switch (status) {
+        MatchStatus.live || MatchStatus.halftime => const Duration(seconds: 60),
+        MatchStatus.finished =>
+          data.heatmap == null
+              ? const Duration(minutes: 20)
+              : const Duration(hours: 6),
+        MatchStatus.scheduled => const Duration(minutes: 5),
+        _ => const Duration(minutes: 2),
+      };
+
+  /// Drops cached advanced data (tests / manual refresh paths).
+  void clearAdvancedCache() {
+    _advancedCache.clear();
+    _advancedInFlight.clear();
   }
 
   /// Short-lived token for the optional live WebSocket.

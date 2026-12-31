@@ -1,7 +1,7 @@
 name: gol_be_gol
 description: "گل‌به‌گل (Gol-Be-Gol) — live football scores, fixtures, standings and match detail in Persian and English."
 publish_to: 'none'
-version: 2.0.0+2
+version: 2.1.0+3
 
 environment:
   sdk: ^3.14.0

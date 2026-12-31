@@ -15,6 +15,7 @@ import '../data/live_socket.dart';
 import '../data/models.dart';
 import '../data/notifications.dart';
 import '../data/store.dart';
+import 'advanced_tabs.dart';
 import 'league_page.dart';
 import 'player_page.dart';
 import 'team_page.dart';
@@ -31,7 +32,8 @@ class MatchPage extends StatefulWidget {
   State<MatchPage> createState() => _MatchPageState();
 }
 
-class _MatchPageState extends State<MatchPage> {
+class _MatchPageState extends State<MatchPage>
+    with SingleTickerProviderStateMixin {
   MatchDetail? _detail;
   List<StandingRow> _standings = const [];
   bool _loading = true;
@@ -39,21 +41,65 @@ class _MatchPageState extends State<MatchPage> {
   Timer? _timer;
   LiveSocket? _socket;
   final _shareKey = GlobalKey();
+  late final TabController _tabs;
+
+  // Advanced data (shot map/momentum/ratings/heatmap), loaded lazily when
+  // an advanced tab first builds; the API cache gates live refetches to
+  // once per 60s while this page polls.
+  AdvancedMatch? _advanced;
+  bool _advancedLoading = false;
+  bool _advancedError = false;
+  bool _advancedRequested = false;
 
   Match get _match => _detail?.match ?? widget.match;
 
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(length: 10, vsync: this);
     _load();
     WidgetsBinding.instance.addPostFrameCallback((_) => _startRefresh());
   }
 
   @override
   void dispose() {
+    _tabs.dispose();
     _timer?.cancel();
     _socket?.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadAdvanced({bool force = false}) async {
+    if (_advancedLoading && !force) return;
+    _advancedRequested = true;
+    if (mounted) {
+      setState(() {
+        _advancedLoading = true;
+        if (force) _advancedError = false;
+      });
+    }
+    try {
+      final match = _match;
+      final data = await api.matchAdvanced(
+        kickoffUtc: match.kickoffUtc,
+        homeName: match.home.name,
+        awayName: match.away.name,
+        status: match.status,
+        force: force,
+      );
+      if (!mounted) return;
+      setState(() {
+        _advanced = data;
+        _advancedLoading = false;
+        _advancedError = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _advancedLoading = false;
+        _advancedError = _advanced == null;
+      });
+    }
   }
 
   Future<void> _startRefresh() async {
@@ -112,6 +158,9 @@ class _MatchPageState extends State<MatchPage> {
         _loading = false;
         _error = false;
       });
+      // Keep advanced tabs fresh alongside the page poll; the API cache
+      // limits live refetches to once per 60s.
+      if (_advancedRequested) unawaited(_loadAdvanced());
       if (!mounted) return;
       final app = context.app;
       if (app.isNotifyMatch(detail.match.id)) {
@@ -215,72 +264,108 @@ class _MatchPageState extends State<MatchPage> {
               actionLabel: s.retry,
               onAction: _load,
             )
-          : DefaultTabController(
-              length: 6,
-              child: Column(
-                children: [
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: RepaintBoundary(
+                    key: _shareKey,
+                    child: _headerCard(context),
+                  ),
+                ),
+                if (_detail?.venue != null || _detail?.referee != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: RepaintBoundary(
-                      key: _shareKey,
-                      child: _headerCard(context),
-                    ),
-                  ),
-                  if (_detail?.venue != null || _detail?.referee != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                      child: Wrap(
-                        spacing: 16,
-                        children: [
-                          if (_detail?.venue != null)
-                            _metaChip(
-                              context,
-                              Icons.stadium_outlined,
-                              '${s.venue}: ${_detail!.venue}',
-                            ),
-                          if (_detail?.referee != null)
-                            _metaChip(
-                              context,
-                              Icons.sports_outlined,
-                              '${s.referee}: ${_detail!.referee}',
-                            ),
-                        ],
-                      ),
-                    ),
-                  TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    tabs: [
-                      Tab(text: s.overview),
-                      Tab(text: s.lineups),
-                      Tab(text: s.stats),
-                      Tab(text: s.timeline),
-                      Tab(text: s.h2h),
-                      Tab(text: s.table),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Wrap(
+                      spacing: 16,
                       children: [
-                        _tabList(context, [
-                          SectionTitle(title: s.events),
-                          _eventsCard(context),
-                          if ((_detail?.commentary ?? const []).isNotEmpty) ...[
-                            SectionTitle(title: s.commentary),
-                            _commentaryCard(context),
-                          ],
-                        ]),
-                        _tabList(context, [_lineupsSection(context)]),
-                        _tabList(context, [_statsCard(context)]),
-                        _tabList(context, [_eventsCard(context)]),
-                        _tabList(context, [_h2hSection(context)]),
-                        _tabList(context, [_tableSection(context)]),
+                        if (_detail?.venue != null)
+                          _metaChip(
+                            context,
+                            Icons.stadium_outlined,
+                            '${s.venue}: ${_detail!.venue}',
+                          ),
+                        if (_detail?.referee != null)
+                          _metaChip(
+                            context,
+                            Icons.sports_outlined,
+                            '${s.referee}: ${_detail!.referee}',
+                          ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                TabBar(
+                  controller: _tabs,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    Tab(text: s.overview),
+                    Tab(text: s.lineups),
+                    Tab(text: s.stats),
+                    Tab(text: s.shotMap),
+                    Tab(text: s.momentum),
+                    Tab(text: s.playerRatings),
+                    Tab(text: s.heatmap),
+                    Tab(text: s.timeline),
+                    Tab(text: s.h2h),
+                    Tab(text: s.table),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: [
+                      _tabList(context, [
+                        SectionTitle(title: s.events),
+                        _eventsCard(context),
+                        if ((_detail?.commentary ?? const []).isNotEmpty) ...[
+                          SectionTitle(title: s.commentary),
+                          _commentaryCard(context),
+                        ],
+                      ]),
+                      _tabList(context, [_lineupsSection(context)]),
+                      _tabList(context, [_statsCard(context)]),
+                      _advancedTab(context, AdvancedSection.shotMap),
+                      _advancedTab(context, AdvancedSection.momentum),
+                      _advancedTab(context, AdvancedSection.ratings),
+                      _advancedTab(context, AdvancedSection.heatmap),
+                      _tabList(context, [_eventsCard(context)]),
+                      _tabList(context, [_h2hSection(context)]),
+                      _tabList(context, [_tableSection(context)]),
+                    ],
+                  ),
+                ),
+              ],
             ),
+    );
+  }
+
+  Widget _advancedTab(BuildContext context, AdvancedSection section) {
+    final app = context.app;
+    return RefreshIndicator(
+      color: context.accentFill,
+      onRefresh: () async {
+        await _load(silent: true);
+        await _loadAdvanced(force: true);
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+        children: [
+          AdvancedTabView(
+            match: _match,
+            section: section,
+            data: _advanced,
+            loading: _advancedLoading,
+            error: _advancedError,
+            spoilerHidden: app.scoreHidden(_match.id),
+            onReveal: () => app.reveal(_match.id),
+            onEnsureLoaded: () {
+              if (!_advancedRequested) unawaited(_loadAdvanced());
+            },
+            onRetry: () => unawaited(_loadAdvanced(force: true)),
+          ),
+        ],
+      ),
     );
   }
 

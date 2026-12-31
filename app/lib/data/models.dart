@@ -1023,3 +1023,304 @@ extension SearchResultsJson on SearchResults {
     'players': [for (final p in players) p.toJson()],
   };
 }
+
+// ---------------------------------------------------------------------------
+// v2.1 models: advanced match data (BSD + PitchAPI via backend
+// GET /v1/match/advanced). Display-only: this data must never feed fantasy
+// scoring (PitchAPI terms). Parsing is tolerant; missing pieces stay empty.
+// ---------------------------------------------------------------------------
+
+/// Normalizes a side label to 'home' / 'away' (null when unknown).
+String? _side(Object? v) {
+  final s = '${v ?? ''}'.trim().toLowerCase();
+  if (s == 'home' || s == 'h') return 'home';
+  if (s == 'away' || s == 'a') return 'away';
+  return null;
+}
+
+bool _b(Object? v) => v == true || v == 1 || '$v'.toLowerCase() == 'true';
+
+class AdvancedShot {
+  const AdvancedShot({
+    this.minute,
+    required this.side,
+    this.player,
+    required this.x,
+    required this.y,
+    this.xg,
+    this.xgot,
+    this.outcome,
+  });
+
+  final int? minute;
+
+  /// 'home' | 'away'
+  final String side;
+  final String? player;
+
+  /// Attacking-normalized coordinates, 0..100: x toward the attacked goal,
+  /// y across the pitch (0 = top as sent by the backend).
+  final double x;
+  final double y;
+  final double? xg;
+  final double? xgot;
+
+  /// Raw outcome label, e.g. goal | saved | blocked | off_target.
+  final String? outcome;
+
+  bool get isHome => side == 'home';
+  bool get isGoal {
+    final o = (outcome ?? '').toLowerCase();
+    return o == 'goal' || o == 'scored' || o.contains('goal');
+  }
+
+  bool get isOnTarget {
+    final o = (outcome ?? '').toLowerCase();
+    return isGoal ||
+        o.contains('saved') ||
+        o.contains('on_target') ||
+        o.contains('on target') ||
+        o == 'ontarget';
+  }
+
+  factory AdvancedShot.fromJson(Map<String, dynamic> j) => AdvancedShot(
+    minute: _i(j['minute']),
+    side: _side(j['side']) ?? 'home',
+    player: _sn(j['player']) ?? _sn(_map(j['player'])['name']),
+    x: (_d(j['x']) ?? 0).clamp(0, 100).toDouble(),
+    y: (_d(j['y']) ?? 50).clamp(0, 100).toDouble(),
+    xg: _d(j['xg']),
+    xgot: _d(j['xgot'] ?? j['xGOT']),
+    outcome: _sn(j['outcome']) ?? _sn(j['result']),
+  );
+}
+
+class MomentumPoint {
+  const MomentumPoint({required this.minute, required this.value});
+  final int minute;
+
+  /// Signed momentum: positive = home pressure, negative = away pressure.
+  final double value;
+
+  factory MomentumPoint.fromJson(Map<String, dynamic> j) =>
+      MomentumPoint(minute: _i(j['minute']) ?? 0, value: _d(j['value']) ?? 0);
+}
+
+class PlayerRating {
+  const PlayerRating({
+    required this.player,
+    required this.side,
+    this.rating,
+    this.minutes,
+  });
+  final String player;
+
+  /// 'home' | 'away'
+  final String side;
+  final double? rating;
+  final int? minutes;
+
+  bool get isHome => side == 'home';
+
+  factory PlayerRating.fromJson(Map<String, dynamic> j) => PlayerRating(
+    player: _sn(j['player']) ?? _sn(_map(j['player'])['name']) ?? '',
+    side: _side(j['side']) ?? 'home',
+    rating: _d(j['rating']),
+    minutes: _i(j['minutes']),
+  );
+}
+
+class HeatCell {
+  const HeatCell({required this.x, required this.y, required this.value});
+
+  /// Cell position as sent: normally a column/row index within the grid,
+  /// but a 0..100 normalized position is also accepted (see [col]/[row]).
+  final double x;
+  final double y;
+  final double value;
+
+  int col(int cols) => _index(x, cols);
+  int row(int rows) => _index(y, rows);
+
+  static int _index(double v, int count) {
+    if (count <= 1) return 0;
+    // Values beyond the grid size are treated as 0..100 normalized.
+    final idx = v > count - 1 ? (v / 100 * count).floor() : v.round();
+    return idx.clamp(0, count - 1);
+  }
+
+  factory HeatCell.fromJson(Map<String, dynamic> j) => HeatCell(
+    x: _d(j['x']) ?? 0,
+    y: _d(j['y']) ?? 0,
+    value: _d(j['value'] ?? j['count'] ?? j['intensity']) ?? 0,
+  );
+}
+
+class PlayerHeatmap {
+  const PlayerHeatmap({
+    required this.player,
+    required this.side,
+    this.cells = const [],
+  });
+  final String player;
+
+  /// 'home' | 'away'
+  final String side;
+  final List<HeatCell> cells;
+
+  bool get isHome => side == 'home';
+
+  factory PlayerHeatmap.fromJson(Map<String, dynamic> j) => PlayerHeatmap(
+    player: _sn(j['player']) ?? _sn(_map(j['player'])['name']) ?? '',
+    side: _side(j['side']) ?? 'home',
+    cells: [for (final c in _maps(j['cells'])) HeatCell.fromJson(c)],
+  );
+}
+
+/// Team/player touch heatmap. Cells run own-goal left -> attacked-goal
+/// right for each side. Post-match data only (may land hours after FT).
+class HeatmapData {
+  const HeatmapData({
+    this.source,
+    this.cols = 16,
+    this.rows = 12,
+    this.home = const [],
+    this.away = const [],
+    this.players = const [],
+  });
+  final String? source;
+  final int cols;
+  final int rows;
+  final List<HeatCell> home;
+  final List<HeatCell> away;
+  final List<PlayerHeatmap> players;
+
+  bool get isEmpty => home.isEmpty && away.isEmpty && players.isEmpty;
+
+  List<HeatCell> cellsFor(String side) => side == 'away' ? away : home;
+  List<PlayerHeatmap> playersFor(String side) =>
+      players.where((p) => p.side == side && p.cells.isNotEmpty).toList();
+
+  factory HeatmapData.fromJson(Map<String, dynamic> j) => HeatmapData(
+    source: _sn(j['source']),
+    cols: (_i(j['cols']) ?? 16).clamp(1, 64),
+    rows: (_i(j['rows']) ?? 12).clamp(1, 64),
+    home: [for (final c in _maps(j['home'])) HeatCell.fromJson(c)],
+    away: [for (final c in _maps(j['away'])) HeatCell.fromJson(c)],
+    players: [
+      for (final p in _maps(j['players']))
+        if ((_sn(p['player']) ?? '').isNotEmpty) PlayerHeatmap.fromJson(p),
+    ],
+  );
+}
+
+/// Why advanced data is missing, classified from the backend `reason`
+/// string (unknown reasons degrade to [unknown]; flags decide the rest).
+enum AdvancedReason {
+  notConfigured,
+  noMatch,
+  unsupportedLeague,
+  notFinished,
+  unknown,
+}
+
+AdvancedReason advancedReasonFrom(String? raw) {
+  final r = (raw ?? '').toLowerCase();
+  if (r.isEmpty) return AdvancedReason.unknown;
+  if (r.contains('config') || r.contains('not_connected')) {
+    return AdvancedReason.notConfigured;
+  }
+  if (r.contains('unsupported') || r.contains('league')) {
+    return AdvancedReason.unsupportedLeague;
+  }
+  if (r.contains('not_finished') ||
+      r.contains('not finished') ||
+      r.contains('after_match') ||
+      r.contains('pending')) {
+    return AdvancedReason.notFinished;
+  }
+  if (r.contains('no_match') ||
+      r.contains('not_found') ||
+      r.contains('unmatched') ||
+      r.contains('no match')) {
+    return AdvancedReason.noMatch;
+  }
+  return AdvancedReason.unknown;
+}
+
+/// Response of GET /v1/match/advanced (BSD live shot map/momentum/ratings +
+/// PitchAPI post-match heatmap, merged by the backend).
+class AdvancedMatch {
+  const AdvancedMatch({
+    this.configuredBsd = false,
+    this.configuredPitchapi = false,
+    this.matchedBsd = false,
+    this.matchedPitchapi = false,
+    this.reason,
+    this.shots = const [],
+    this.momentum = const [],
+    this.ratings = const [],
+    this.heatmap,
+    this.xgHome,
+    this.xgAway,
+    this.sourcesUsed = const [],
+  });
+
+  final bool configuredBsd;
+  final bool configuredPitchapi;
+  final bool matchedBsd;
+  final bool matchedPitchapi;
+  final String? reason;
+  final List<AdvancedShot> shots;
+  final List<MomentumPoint> momentum;
+  final List<PlayerRating> ratings;
+  final HeatmapData? heatmap;
+  final double? xgHome;
+  final double? xgAway;
+  final List<String> sourcesUsed;
+
+  bool get anyConfigured => configuredBsd || configuredPitchapi;
+  bool get anyMatched => matchedBsd || matchedPitchapi;
+  AdvancedReason get reasonKind => advancedReasonFrom(reason);
+
+  /// Team xG total: backend value when sent, else the sum of shot xG
+  /// (same real data, just added up). Null when neither exists.
+  double? xgFor(String side) {
+    final sent = side == 'away' ? xgAway : xgHome;
+    if (sent != null) return sent;
+    final sideShots = shots.where((s) => s.side == side && s.xg != null);
+    if (sideShots.isEmpty) return null;
+    return sideShots.fold<double>(0, (a, s) => a + s.xg!);
+  }
+
+  factory AdvancedMatch.fromJson(Map<String, dynamic> j) {
+    final configured = _map(j['configured']);
+    final matched = _map(j['matched']);
+    final xg = _map(j['xg']);
+    final heat = j['heatmap'];
+    return AdvancedMatch(
+      configuredBsd: _b(configured['bsd']),
+      configuredPitchapi: _b(configured['pitchapi']),
+      matchedBsd: _b(matched['bsd']),
+      matchedPitchapi: _b(matched['pitchapi']),
+      reason: _sn(j['reason']),
+      shots: [for (final s in _maps(j['shots'])) AdvancedShot.fromJson(s)],
+      momentum: [
+        for (final m in _maps(j['momentum'])) MomentumPoint.fromJson(m),
+      ]..sort((a, b) => a.minute.compareTo(b.minute)),
+      ratings: [
+        for (final r in _maps(j['ratings']))
+          if ((_sn(r['player']) ?? '').isNotEmpty) PlayerRating.fromJson(r),
+      ],
+      heatmap: heat is Map
+          ? HeatmapData.fromJson(Map<String, dynamic>.from(heat))
+          : null,
+      xgHome: _d(xg['home']),
+      xgAway: _d(xg['away']),
+      sourcesUsed: [
+        for (final s in (j['sourcesUsed'] as List? ?? const []))
+          if ('$s'.trim().isNotEmpty) '$s'.trim(),
+      ],
+    );
+  }
+}

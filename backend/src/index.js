@@ -1959,11 +1959,645 @@ async function handleFantasyPool(env, ctx, url) {
   return json(body);
 }
 
+// ---------------------------------------------------------------------------
+// Advanced match data: BSD (Bzzoiro Sports Data) + PitchAPI complementary
+// sources for shot maps / xG / momentum / player ratings / heatmaps, which
+// GOAL API does not provide. Keys are Worker secrets BSD_API_KEY and
+// PITCHAPI_KEY, placed by the account holder in the Cloudflare dashboard —
+// never in this repo, the app, or chat. Missing keys -> honest empty
+// response (configured flags false), never invented data.
+//
+// Coordinate contract (shared with the app):
+// - Shots: x 0..100, y 0..100, ATTACKING-normalized for BOTH sides: x is
+//   measured toward the goal that side attacks (100 = attacked goal line,
+//   0 = own goal line), so home and away shots are drawn on the same
+//   left-to-right attacking frame and are NOT mirrored per side.
+// - Heatmap cells: x 0..cols-1 from own goal (left) to attacked goal
+//   (right) per side, y 0..rows-1 in the source's lateral orientation.
+// - Momentum: value -100..100, POSITIVE = home pressure, negative = away
+//   (both BSD and PitchAPI document this sign; BSD's unbounded index is
+//   scaled per match when it exceeds +-100, PitchAPI's fractional example
+//   values are scaled x100 when the whole series sits within +-1.5).
+//
+// Source roles / quota guards:
+// - BSD is primary, including live (stats + player-stats polled, 45s cache).
+// - PitchAPI is used ONLY for finished matches (free plan has no live);
+//   its heatmap is preferred, BSD heatmap (finished, hours after FT) is the
+//   fallback. PitchAPI shots/momentum/ratings only fill gaps BSD left.
+// - PitchAPI data must never feed Fantasy scoring (its terms bar daily
+//   fantasy use); this section is display-only and fantasy code is separate.
+// - Matching is by date (+-1 day) + both team names confidently matching
+//   (exact after normalization/aliases, or strong token overlap). A wrong
+//   or swapped fixture is never attached: matched=false, reason="no_match".
+// ---------------------------------------------------------------------------
+const BSD_BASE = 'https://sports.bzzoiro.com/api/v2';
+const PITCH_BASE = 'https://api.pitchapi.dev';
+
+export function advancedSources(env) {
+  return { bsd: Boolean(env?.BSD_API_KEY), pitchapi: Boolean(env?.PITCHAPI_KEY) };
+}
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const round2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+
+// Common club aliases -> canonical name (keys/values already normalized).
+const TEAM_ALIASES = {
+  'man utd': 'manchester united', 'man united': 'manchester united',
+  'man city': 'manchester city',
+  'spurs': 'tottenham hotspur', 'tottenham': 'tottenham hotspur',
+  'brighton': 'brighton hove albion', 'brighton hove': 'brighton hove albion',
+  'wolves': 'wolverhampton wanderers', 'wolverhampton': 'wolverhampton wanderers',
+  'west ham': 'west ham united', 'newcastle': 'newcastle united',
+  'leeds': 'leeds united', 'sheffield utd': 'sheffield united',
+  'nottm forest': 'nottingham forest',
+  'atletico': 'atletico madrid', 'atleti': 'atletico madrid',
+  'athletic': 'athletic bilbao', 'athletic club bilbao': 'athletic bilbao',
+  'betis': 'real betis', 'sociedad': 'real sociedad',
+  'celta': 'celta vigo', 'rayo': 'rayo vallecano',
+  'psg': 'paris saint germain', 'paris sg': 'paris saint germain',
+  'inter milan': 'inter', 'internazionale': 'inter',
+  'ac milan': 'milan', 'as roma': 'roma',
+  'bayern': 'bayern munich', 'bayern munchen': 'bayern munich',
+  'dortmund': 'borussia dortmund', 'bvb': 'borussia dortmund',
+  'leverkusen': 'bayer leverkusen',
+  'gladbach': 'borussia monchengladbach', 'monchengladbach': 'borussia monchengladbach',
+  'frankfurt': 'eintracht frankfurt',
+  'vfb stuttgart': 'stuttgart', 'leipzig': 'rb leipzig',
+  'sporting lisbon': 'sporting cp', 'sporting': 'sporting cp',
+  'sporting clube de portugal': 'sporting cp', 'sporting clube portugal': 'sporting cp',
+  'psv eindhoven': 'psv', 'ajax amsterdam': 'ajax',
+  'persepolis tehran': 'persepolis', 'esteghlal tehran': 'esteghlal',
+  'sepahan isfahan': 'sepahan', 'tractor sazi': 'tractor',
+  'foolad khuzestan': 'foolad',
+  'estrela': 'estrela amadora', 'estrela da amadora': 'estrela amadora',
+};
+
+export function canonicalTeamName(name) {
+  const raw = normalizeKey(name);
+  if (!raw) return '';
+  if (TEAM_ALIASES[raw]) return TEAM_ALIASES[raw];
+  const drop = new Set(['fc', 'cf', 'sc', 'afc', 'cfc', 'fk', 'sk', 'club', 'de', 'futbol', 'football', 'calcio', 'and', 'the']);
+  const tokens = raw.split(' ')
+    .filter((w) => w && !drop.has(w))
+    .map((w) => (w === 'utd' ? 'united' : w === 'st' ? 'saint' : w));
+  while (tokens.length > 1 && /^\d+$/.test(tokens[tokens.length - 1])) tokens.pop();
+  const joined = tokens.join(' ');
+  return TEAM_ALIASES[joined] ?? joined;
+}
+
+// Markers that make a side a different team (women/youth/reserves). If only
+// one of query/candidate carries one, they are not the same club side.
+const TEAM_MARKERS = new Set(['women', 'woman', 'ladies', 'feminine', 'u17', 'u18', 'u19', 'u20', 'u21', 'u23', 'reserves', 'reserve', 'youth', 'academy', 'castilla', 'ii']);
+
+// 1 = exact (after normalization/aliases), ~0.85 = strong token overlap,
+// 0 = not confidently the same team. Deliberately strict: a single shared
+// token ("Arsenal" vs "Arsenal Tula") is NOT a match.
+export function teamNameScore(query, candidate) {
+  const q = canonicalTeamName(query);
+  const c = canonicalTeamName(candidate);
+  if (!q || !c) return 0;
+  const qt = q.split(' ');
+  const ct = c.split(' ');
+  const qMark = qt.some((t) => TEAM_MARKERS.has(t));
+  const cMark = ct.some((t) => TEAM_MARKERS.has(t));
+  if (qMark !== cMark) return 0;
+  if (q === c) return 1;
+  const cSet = new Set(ct);
+  const common = qt.filter((t) => cSet.has(t)).length;
+  // Single distinctive token contained in the other name ("Estrela" vs
+  // "Estrela Amadora", "Arsenal" vs "Arsenal Tula"): weak evidence alone
+  // (0.6), accepted by pickAdvancedMatch only when the opponent matches
+  // exactly on the same date.
+  if (common === 1 && Math.min(qt.length, ct.length) === 1
+    && (qt[0].length >= 5 || ct[0].length >= 5)
+    && qt.concat(ct).filter((t) => t.length >= 5).length >= 1
+    && (qt.length === 1 ? qt[0] : ct[0]).length >= 5) return 0.6;
+  if (common >= 2 && common / Math.min(qt.length, ct.length) >= 0.75
+    && common / Math.max(qt.length, ct.length) >= 0.75) return 0.85;
+  return 0;
+}
+
+// candidates: [{id, homeName, awayName, ...}] — both sides must match in
+// the SAME orientation (a swapped fixture is a different match). Returns
+// the unique best candidate or null (no confident match / ambiguous tie).
+export function pickAdvancedMatch(candidates, home, away) {
+  let best = null;
+  let bestScore = 0;
+  let tied = false;
+  for (const cand of candidates ?? []) {
+    const hs = teamNameScore(home, cand?.homeName);
+    const as = teamNameScore(away, cand?.awayName);
+    const confident = (hs >= 0.8 && as >= 0.8)
+      || (hs === 1 && as >= 0.6) || (as === 1 && hs >= 0.6);
+    if (!confident) continue;
+    const score = hs + as;
+    if (score > bestScore) { best = cand; bestScore = score; tied = false; }
+    else if (score === bestScore && cand.id !== best?.id) tied = true;
+  }
+  return tied ? null : best;
+}
+
+function sideFromTeamId(teamId, match) {
+  if (teamId == null || !match) return 'unknown';
+  if (match.homeTeamId != null && String(teamId) === String(match.homeTeamId)) return 'home';
+  if (match.awayTeamId != null && String(teamId) === String(match.awayTeamId)) return 'away';
+  return 'unknown';
+}
+
+const playerNameOf = (row) => str(row?.player?.name) ?? str(row?.player_name) ?? str(row?.name)
+  ?? (typeof row?.player === 'string' ? str(row.player) : null);
+
+// Shot outcome normalized to the app's enum: goal|saved|blocked|off_target
+// (null when the source outcome is unknown). Post/woodwork counts as
+// off_target; a blocked flag wins over the raw event type.
+export function normalizeShotOutcome(raw, isBlocked = false) {
+  if (isBlocked) return 'blocked';
+  const o = normalizeKey(raw).replace(/ /g, '_');
+  if (o === 'goal') return 'goal';
+  if (['save', 'saved', 'attemptsaved', 'attempt_saved'].includes(o)) return 'saved';
+  if (['block', 'blocked', 'blocked_off_line'].includes(o)) return 'blocked';
+  if (['miss', 'off_target', 'post', 'woodwork', 'hit_woodwork'].includes(o)) return 'off_target';
+  return null;
+}
+
+// --- BSD parsers (doc-derived shapes: sports.bzzoiro.com/docs + OpenAPI) ---
+// GET /events/{id}/stats/ -> {stats:{home:{xg:{actual}|number,...},away:{...}},
+//   shotmap:[{player_id,home,min,type,sit,pos:{x,y},xg,xgot}],
+//   momentum:[{m,v}], average_positions:{home:[{player_id,name}],away:[...]}}
+// Shot pos: the OpenAPI schema claims x 0-100 with 100 = attacked goal,
+// but the LIVE feed measures x FROM the attacked goal (verified 2026-12-31
+// on finished EPL matches: goals at x 2-4, penalties exactly x=11.5/y=50,
+// i.e. Opta x=88.5 mirrored; the docs' own gm example has x=0 on the goal
+// line). So x is mirrored here into our contract (100 = attacked goal).
+export function parseBsdStats(data, nameById = {}) {
+  const shots = [];
+  for (const s of asArray(data?.shotmap)) {
+    if (!isObj(s) || s.sit === 'shootout') continue; // shootout rows are not match shots
+    const x = toFloat(s.pos?.x ?? s.x);
+    const y = toFloat(s.pos?.y ?? s.y);
+    if (x == null || y == null) continue;
+    const isHome = s.home ?? s.is_home;
+    shots.push({
+      minute: toFloat(s.min ?? s.minute),
+      side: isHome === true ? 'home' : isHome === false ? 'away' : 'unknown',
+      player: playerNameOf(s) ?? nameById[String(s.player_id)] ?? null,
+      x: round2(100 - clamp(x, 0, 100)), y: round2(clamp(y, 0, 100)),
+      xg: toFloat(s.xg), xgot: toFloat(s.xgot),
+      outcome: normalizeShotOutcome(s.type ?? s.outcome),
+    });
+  }
+  const rawMom = asArray(data?.momentum)
+    .map((p) => ({ minute: toFloat(p?.m ?? p?.minute), value: toFloat(p?.v ?? p?.value) }))
+    .filter((p) => p.minute != null && p.value != null);
+  const maxAbs = rawMom.reduce((m, p) => Math.max(m, Math.abs(p.value)), 0);
+  const momentum = rawMom.map((p) => ({
+    minute: p.minute,
+    value: round2(maxAbs > 100 ? (p.value * 100) / maxAbs : clamp(p.value, -100, 100)),
+  }));
+  shots.sort((a, b) => (a.minute ?? 999) - (b.minute ?? 999));
+  const teamXg = (side) => {
+    const bag = data?.stats?.[side];
+    if (!isObj(bag)) return null;
+    const v = isObj(bag.xg) ? bag.xg.actual : (bag.xg ?? bag.expected_goals);
+    return round2(toFloat(v));
+  };
+  return { shots, momentum, xg: { home: teamXg('home'), away: teamXg('away') } };
+}
+
+// Player id -> name from stats average_positions and/or lineups payloads
+// (BSD player-stats and shotmap rows carry only player_id, no name).
+export function bsdNameMap(statsData, lineupsData) {
+  const map = {};
+  const add = (id, name) => { if (id != null && name) map[String(id)] = name; };
+  for (const side of ['home', 'away']) {
+    for (const p of asArray(statsData?.average_positions?.[side])) add(p?.player_id ?? p?.id, p?.name);
+  }
+  const collect = (node, depth = 0) => {
+    if (!node || depth > 6) return;
+    if (Array.isArray(node)) { node.forEach((n) => collect(n, depth + 1)); return; }
+    if (!isObj(node)) return;
+    const id = node.player_id ?? node.id;
+    const name = playerNameOf(node);
+    // Only player-shaped rows: a name plus a player-ish field, so team
+    // objects ({id,name}) never pollute the player id space.
+    if (id != null && name && ('player_id' in node || 'position' in node || 'shirt_number' in node
+      || 'jersey_number' in node || 'number' in node || 'captain' in node || 'pos' in node)) add(id, name);
+    for (const key of ['lineups', 'home', 'away', 'players', 'starters', 'starting', 'substitutes', 'subs', 'bench']) {
+      if (node[key] != null) collect(node[key], depth + 1);
+    }
+  };
+  collect(lineupsData);
+  return map;
+}
+
+// GET /events/{id}/player-stats/ -> {player_stats:[{player_id,team_id,
+//   minutes_played,rating,bsd_rating,...}]} (whole squad; unused subs have
+//   minutes_played 0 and rating null). Rows without a resolvable name are
+//   dropped rather than shown as a bare id.
+export function parseBsdRatings(data, match, nameById = {}) {
+  const rows = asArray(data?.player_stats ?? data?.results ?? data, ['player_stats', 'results']);
+  const ratings = [];
+  for (const r of rows) {
+    if (!isObj(r)) continue;
+    const rating = toFloat(r.rating ?? r.bsd_rating);
+    const minutes = toInt(r.minutes_played ?? r.minutes);
+    if (rating == null || (minutes != null && minutes <= 0)) continue;
+    const player = playerNameOf(r) ?? nameById[String(r.player_id)];
+    if (!player) continue;
+    ratings.push({ player, side: sideFromTeamId(r.team_id, match), rating: round2(rating), minutes });
+  }
+  return ratings.sort((a, b) => b.rating - a.rating);
+}
+
+// GET /events/{id}/heatmaps/ -> {heatmaps:[{player_id,team_id,
+//   minutes_played,points:[{x,y}]}]} on a 0-100 attacking-normalized pitch,
+//   finished main-competition matches only, hours after full time.
+// Points are binned onto the same 16x12 grid PitchAPI uses.
+export function parseBsdHeatmaps(data, match, nameById = {}) {
+  const cols = 16;
+  const rows = 12;
+  const bin = (points) => {
+    const cells = new Map();
+    for (const p of asArray(points)) {
+      const x = toFloat(p?.x);
+      const y = toFloat(p?.y);
+      if (x == null || y == null) continue;
+      const cx = clamp(Math.floor((clamp(x, 0, 100) / 100) * cols), 0, cols - 1);
+      const cy = clamp(Math.floor((clamp(y, 0, 100) / 100) * rows), 0, rows - 1);
+      const key = `${cx},${cy}`;
+      cells.set(key, (cells.get(key) ?? 0) + 1);
+    }
+    return [...cells.entries()].map(([key, value]) => {
+      const [x, y] = key.split(',').map(Number);
+      return { x, y, value };
+    });
+  };
+  const homePoints = [];
+  const awayPoints = [];
+  const players = [];
+  for (const h of asArray(data?.heatmaps ?? data, ['heatmaps'])) {
+    if (!isObj(h) || !Array.isArray(h.points) || h.points.length === 0) continue;
+    const side = sideFromTeamId(h.team_id, match);
+    if (side === 'home') homePoints.push(...h.points);
+    if (side === 'away') awayPoints.push(...h.points);
+    const player = playerNameOf(h) ?? nameById[String(h.player_id)];
+    if (player) players.push({ player, side, cells: bin(h.points) });
+  }
+  if (homePoints.length === 0 && awayPoints.length === 0 && players.length === 0) return null;
+  return { source: 'bsd', cols, rows, home: bin(homePoints), away: bin(awayPoints), players };
+}
+
+// --- PitchAPI parsers (doc-derived shapes: pitchapi.dev/docs, llms-full) ---
+// Envelope {data:...}; shots grouped by period, coordinates in metres on a
+// 105x68 pitch, direction-normalized so the attacked goal is x=105.
+export function parsePitchShots(data, match) {
+  const root = isObj(data?.data) ? data.data : data;
+  const rows = [];
+  for (const period of asArray(root?.periods)) rows.push(...asArray(period?.shots));
+  rows.push(...asArray(root?.shots));
+  const shots = [];
+  for (const s of rows) {
+    if (!isObj(s)) continue;
+    const x = toFloat(s.x);
+    const y = toFloat(s.y);
+    if (x == null || y == null) continue;
+    shots.push({
+      minute: toFloat(s.minute),
+      side: sideFromTeamId(s.team_id, match),
+      player: playerNameOf(s),
+      x: round2(clamp((x / 105) * 100, 0, 100)),
+      y: round2(clamp((y / 68) * 100, 0, 100)),
+      xg: toFloat(s.expected_goals ?? s.xg),
+      xgot: toFloat(s.expected_goals_on_target ?? s.xgot),
+      outcome: normalizeShotOutcome(s.event_type ?? s.outcome, s.is_blocked === true),
+    });
+  }
+  return shots.sort((a, b) => (a.minute ?? 999) - (b.minute ?? 999));
+}
+
+// GET /matches/{id}/momentum -> {data:{points:[{minute,value}]}}; docs say
+// value -100..100 positive=home, but the documented example series is
+// fractional (-1..1), so a wholly-fractional series is scaled x100.
+export function parsePitchMomentum(data) {
+  const root = isObj(data?.data) ? data.data : data;
+  const pts = asArray(root?.points ?? root, ['points'])
+    .map((p) => ({ minute: toFloat(p?.minute ?? p?.m), value: toFloat(p?.value ?? p?.v) }))
+    .filter((p) => p.minute != null && p.value != null);
+  const maxAbs = pts.reduce((m, p) => Math.max(m, Math.abs(p.value)), 0);
+  const scale = maxAbs > 0 && maxAbs <= 1.5 ? 100 : 1;
+  return pts.map((p) => ({ minute: p.minute, value: round2(clamp(p.value * scale, -100, 100)) }));
+}
+
+// GET /matches/{id}/players -> {data:[{player:{name},team_id,stats:[{key,
+//   stats:{Label:{key,stat:{type,value}}}}]}]}. No rating field is
+// documented; this only surfaces one if a rating stat key ever appears.
+export function parsePitchRatings(data, match) {
+  const root = data?.data ?? data;
+  const rows = Array.isArray(root) ? root : asArray(root?.players, ['players']);
+  const ratings = [];
+  for (const r of rows) {
+    if (!isObj(r)) continue;
+    const flat = {};
+    for (const group of asArray(r.stats)) {
+      const bag = isObj(group?.stats) ? group.stats : {};
+      for (const entry of Object.values(bag)) {
+        if (isObj(entry) && entry.key) flat[entry.key] = toFloat(entry.stat?.value ?? entry.value);
+      }
+    }
+    const rating = flat.rating ?? flat.player_rating ?? flat.match_rating ?? flat.fotmob_rating ?? toFloat(r.rating);
+    const player = playerNameOf(r);
+    if (rating == null || !player) continue;
+    ratings.push({
+      player, side: sideFromTeamId(r.team_id, match), rating: round2(rating),
+      minutes: toInt(flat.minutes_played ?? flat.minutes ?? r.minutes_played),
+    });
+  }
+  return ratings.sort((a, b) => b.rating - a.rating);
+}
+
+// GET /matches/{id}/heatmaps -> {data:{grid:{length:16,width:12,
+//   frame:"acting_ltr"},teams:[{side,cells:[[x,y,actions],...]}],
+//   players:[{player:{name},side,cells:[...]}]}}. acting_ltr already matches
+// our contract; a home_ltr frame is mirrored back per side defensively.
+export function parsePitchHeatmaps(data) {
+  const root = isObj(data?.data) ? data.data : data;
+  if (!isObj(root)) return null;
+  const cols = toInt(root.grid?.length) ?? 16;
+  const rows = toInt(root.grid?.width) ?? 12;
+  const frame = str(root.grid?.frame) ?? 'acting_ltr';
+  const cellsOf = (cells, side) => asArray(cells).map((c) => {
+    const x = Array.isArray(c) ? toInt(c[0]) : toInt(c?.x ?? c?.cell_x);
+    const y = Array.isArray(c) ? toInt(c[1]) : toInt(c?.y ?? c?.cell_y);
+    const value = Array.isArray(c) ? toFloat(c[2]) : toFloat(c?.value ?? c?.actions ?? c?.count);
+    if (x == null || y == null || value == null) return null;
+    const cx = frame === 'home_ltr' && side === 'away' ? cols - 1 - x : x;
+    return { x: clamp(cx, 0, cols - 1), y: clamp(y, 0, rows - 1), value };
+  }).filter(Boolean);
+  let home = [];
+  let away = [];
+  for (const t of asArray(root.teams)) {
+    const side = t?.side === 'home' || t?.side === 'away' ? t.side : 'unknown';
+    if (side === 'home') home = cellsOf(t.cells, side);
+    if (side === 'away') away = cellsOf(t.cells, side);
+  }
+  const players = [];
+  for (const p of asArray(root.players)) {
+    const player = playerNameOf(p);
+    if (!player) continue;
+    const side = p?.side === 'home' || p?.side === 'away' ? p.side : 'unknown';
+    const cells = cellsOf(p.cells, side);
+    if (cells.length > 0) players.push({ player, side, cells });
+  }
+  if (home.length === 0 && away.length === 0 && players.length === 0) return null;
+  return { source: 'pitchapi', cols, rows, home, away, players };
+}
+
+function xgFromShots(shots) {
+  const sum = (side) => {
+    const rows = shots.filter((s) => s.side === side && s.xg != null);
+    return rows.length > 0 ? round2(rows.reduce((a, s) => a + s.xg, 0)) : null;
+  };
+  return { home: sum('home'), away: sum('away') };
+}
+
+// --- Advanced fetching / matching / route ----------------------------------
+// Cached GET for the complementary sources. Cache keys are synthetic (no
+// key material); only successful JSON is cached, wrapped as {v: body} so a
+// cached negative mapping ({v: null}) is distinguishable from a miss.
+async function advGet(ctx, cacheKey, ttlSeconds, url, headers) {
+  const cached = await cacheGet(cacheKey);
+  if (cached != null && typeof cached === 'object' && 'v' in cached) {
+    return { ok: true, data: cached.v, cached: true };
+  }
+  let res;
+  try {
+    res = await fetch(url, { headers: { Accept: 'application/json', ...headers } });
+  } catch {
+    return { ok: false, data: null };
+  }
+  if (!res.ok) return { ok: false, data: null, status: res.status };
+  let body;
+  try { body = await res.json(); } catch { return { ok: false, data: null }; }
+  if (ttlSeconds > 0) await cachePut(cacheKey, { v: body }, ttlSeconds, ctx);
+  return { ok: true, data: body };
+}
+
+const advCacheKey = (...parts) => `https://cache.golbegol.local/advanced/${parts.map((p) => encodeURIComponent(String(p))).join('/')}`;
+
+function shiftDate(date, days) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// Mapping cache: positive 24h; negative 10min while live-ish, 6h finished.
+// Upstream errors are never negative-cached.
+async function advMapping(ctx, source, date, home, away, finished, finder) {
+  const key = advCacheKey('map', source, date, canonicalTeamName(home), canonicalTeamName(away));
+  const cached = await cacheGet(key);
+  if (cached != null && typeof cached === 'object' && 'v' in cached) {
+    return { match: cached.v, error: false };
+  }
+  const { match, error } = await finder();
+  if (match) await cachePut(key, { v: match }, 24 * 3600, ctx);
+  else if (!error) await cachePut(key, { v: null }, finished ? 6 * 3600 : 600, ctx);
+  return { match, error };
+}
+
+async function bsdFindMatch(env, ctx, { date, home, away, finished }) {
+  return advMapping(ctx, 'bsd', date, home, away, finished, async () => {
+    const headers = { Authorization: `Token ${env.BSD_API_KEY}` };
+    const from = `${shiftDate(date, -1)}T00:00:00Z`;
+    const to = `${shiftDate(date, 1)}T23:59:59Z`;
+    let sawError = false;
+    // Search by home name first; only if that yields no confident match,
+    // search by away name (covers a home-name spelling BSD does not share).
+    for (const teamName of [home, away]) {
+      const url = `${BSD_BASE}/events/?date_from=${encodeURIComponent(from)}&date_to=${encodeURIComponent(to)}`
+        + `&team_name=${encodeURIComponent(teamName)}&limit=200`;
+      const { ok, data } = await advGet(ctx, advCacheKey('bsd-search', from, to, canonicalTeamName(teamName)), 0, url, headers);
+      if (!ok) { sawError = true; continue; }
+      const candidates = asArray(data, ['results', 'events']).map((e) => ({
+        id: str(e?.id),
+        homeName: typeof e?.home_team === 'string' ? e.home_team : str(e?.home_team?.name) ?? str(e?.home_team_name),
+        awayName: typeof e?.away_team === 'string' ? e.away_team : str(e?.away_team?.name) ?? str(e?.away_team_name),
+        homeTeamId: e?.home_team_id ?? e?.home_team?.id ?? null,
+        awayTeamId: e?.away_team_id ?? e?.away_team?.id ?? null,
+      })).filter((c) => c.id && c.homeName && c.awayName);
+      const match = pickAdvancedMatch(candidates, home, away);
+      if (match) return { match, error: false };
+    }
+    return { match: null, error: sawError };
+  });
+}
+
+async function pitchFindMatch(env, ctx, { date, home, away }) {
+  return advMapping(ctx, 'pitchapi', date, home, away, true, async () => {
+    const headers = { 'X-API-KEY': env.PITCHAPI_KEY };
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    let sawError = false;
+    for (const day of [date, shiftDate(date, -1), shiftDate(date, 1)]) {
+      const ttl = day < todayUtc ? 6 * 3600 : 600;
+      const { ok, data } = await advGet(ctx, advCacheKey('pitch-date', day), ttl,
+        `${PITCH_BASE}/v1/date/${day}`, headers);
+      if (!ok) { sawError = true; continue; }
+      const root = isObj(data?.data) ? data.data : data;
+      const candidates = asArray(root?.matches, ['matches']).map((m) => ({
+        id: str(m?.id),
+        homeName: str(m?.home_team?.name) ?? (typeof m?.home_team === 'string' ? m.home_team : null),
+        awayName: str(m?.away_team?.name) ?? (typeof m?.away_team === 'string' ? m.away_team : null),
+        homeTeamId: m?.home_team?.id ?? null,
+        awayTeamId: m?.away_team?.id ?? null,
+      })).filter((c) => c.id && c.homeName && c.awayName);
+      const match = pickAdvancedMatch(candidates, home, away);
+      if (match) return { match, error: false };
+    }
+    return { match: null, error: sawError };
+  });
+}
+
+// GET /v1/match/advanced?date=YYYY-MM-DD&home=<name>&away=<name>&status=...
+// Always 200 with the documented shape (400 only for bad params); empty
+// sections + reason explain every honest-empty case. Independent of the
+// GOAL key, like /v1/news.
+async function handleMatchAdvanced(env, ctx, url) {
+  const date = url.searchParams.get('date');
+  const home = (url.searchParams.get('home') ?? '').trim();
+  const away = (url.searchParams.get('away') ?? '').trim();
+  const status = (url.searchParams.get('status') ?? 'unknown').trim().toLowerCase();
+  if (!isValidDate(date) || !home || !away || home.length > 80 || away.length > 80) {
+    return errorJson(400, 'bad_request', 'date (YYYY-MM-DD), home and away are required');
+  }
+  const configured = advancedSources(env);
+  const body = {
+    configured,
+    matched: { bsd: false, pitchapi: false },
+    reason: null,
+    shots: [], momentum: [], ratings: [], heatmap: null,
+    xg: { home: null, away: null },
+    sourcesUsed: [],
+  };
+  if (!configured.bsd && !configured.pitchapi) {
+    body.reason = 'not_configured';
+    return json(body);
+  }
+  if (['scheduled', 'postponed', 'cancelled', 'canceled'].includes(status)) {
+    body.reason = 'not_finished'; // scheduled: no advanced data yet; spend no quota
+    return json(body);
+  }
+  const finished = status === 'finished';
+  const dataTtl = finished ? 6 * 3600 : 45; // live shots/momentum/ratings 45s, finished 6h
+  const bucket = finished ? 'f' : 'l';
+
+  const bsd = configured.bsd
+    ? await bsdFindMatch(env, ctx, { date, home, away, finished })
+    : { match: null, error: false };
+  // PitchAPI free plan: finished matches only, never live/scheduled.
+  const pitch = configured.pitchapi && finished
+    ? await pitchFindMatch(env, ctx, { date, home, away })
+    : { match: null, error: false };
+  body.matched = { bsd: Boolean(bsd.match), pitchapi: Boolean(pitch.match) };
+  if (!bsd.match && !pitch.match) {
+    body.reason = (bsd.error || pitch.error) ? 'upstream_error' : 'no_match';
+    return json(body);
+  }
+
+  const used = new Set();
+  let sawError = false;
+  let nameById = {};
+
+  if (bsd.match) {
+    const headers = { Authorization: `Token ${env.BSD_API_KEY}` };
+    const id = encodeURIComponent(bsd.match.id);
+    const [statsRes, ratingsRes] = await Promise.all([
+      advGet(ctx, advCacheKey('bsd-stats', bsd.match.id, bucket), dataTtl, `${BSD_BASE}/events/${id}/stats/`, headers),
+      advGet(ctx, advCacheKey('bsd-player-stats', bsd.match.id, bucket), dataTtl, `${BSD_BASE}/events/${id}/player-stats/`, headers),
+    ]);
+    if (!statsRes.ok || !ratingsRes.ok) sawError = true;
+    nameById = bsdNameMap(statsRes.data, null);
+    let parsed = parseBsdStats(statsRes.data, nameById);
+    let ratings = parseBsdRatings(ratingsRes.data, bsd.match, nameById);
+    // BSD shot/rating rows carry only player_id; resolve names via lineups
+    // only when average_positions did not already cover them.
+    const unresolved = parsed.shots.some((s) => !s.player)
+      || (ratings.length === 0 && asArray(ratingsRes.data?.player_stats).some((r) => toFloat(r?.rating ?? r?.bsd_rating) != null));
+    if (unresolved) {
+      const lineupsRes = await advGet(ctx, advCacheKey('bsd-lineups', bsd.match.id),
+        finished ? 6 * 3600 : 1800, `${BSD_BASE}/events/${id}/lineups/`, headers);
+      if (lineupsRes.ok) {
+        nameById = { ...nameById, ...bsdNameMap(null, lineupsRes.data) };
+        parsed = parseBsdStats(statsRes.data, nameById);
+        ratings = parseBsdRatings(ratingsRes.data, bsd.match, nameById);
+      }
+    }
+    if (parsed.shots.length > 0) { body.shots = parsed.shots; used.add('bsd'); }
+    if (parsed.momentum.length > 0) { body.momentum = parsed.momentum; used.add('bsd'); }
+    if (ratings.length > 0) { body.ratings = ratings; used.add('bsd'); }
+    if (parsed.xg.home != null || parsed.xg.away != null) { body.xg = parsed.xg; used.add('bsd'); }
+  }
+
+  if (pitch.match) {
+    const headers = { 'X-API-KEY': env.PITCHAPI_KEY };
+    const id = encodeURIComponent(pitch.match.id);
+    // Heatmap: PitchAPI first (16x12 team+player grids), BSD fallback below.
+    const heatRes = await advGet(ctx, advCacheKey('pitch-heatmaps', pitch.match.id), 6 * 3600,
+      `${PITCH_BASE}/v1/matches/${id}/heatmaps`, headers);
+    if (!heatRes.ok) sawError = true;
+    const heatmap = parsePitchHeatmaps(heatRes.data);
+    if (heatmap) { body.heatmap = heatmap; used.add('pitchapi'); }
+    // Shots/momentum/ratings only fill gaps BSD left (quota guard).
+    if (body.shots.length === 0) {
+      const shotsRes = await advGet(ctx, advCacheKey('pitch-shots', pitch.match.id), 6 * 3600,
+        `${PITCH_BASE}/v1/matches/${id}/shots`, headers);
+      if (!shotsRes.ok) sawError = true;
+      const shots = parsePitchShots(shotsRes.data, pitch.match);
+      if (shots.length > 0) { body.shots = shots; used.add('pitchapi'); }
+    }
+    if (body.momentum.length === 0) {
+      const momRes = await advGet(ctx, advCacheKey('pitch-momentum', pitch.match.id), 6 * 3600,
+        `${PITCH_BASE}/v1/matches/${id}/momentum`, headers);
+      if (!momRes.ok) sawError = true;
+      const momentum = parsePitchMomentum(momRes.data);
+      if (momentum.length > 0) { body.momentum = momentum; used.add('pitchapi'); }
+    }
+    if (body.ratings.length === 0) {
+      const playersRes = await advGet(ctx, advCacheKey('pitch-players', pitch.match.id), 6 * 3600,
+        `${PITCH_BASE}/v1/matches/${id}/players`, headers);
+      if (!playersRes.ok) sawError = true;
+      const ratings = parsePitchRatings(playersRes.data, pitch.match);
+      if (ratings.length > 0) { body.ratings = ratings; used.add('pitchapi'); }
+    }
+  }
+
+  if (!body.heatmap && bsd.match && finished) {
+    // BSD heatmaps exist only for finished main-competition matches, hours
+    // after full time; an empty answer is cached 6h like a full one would
+    // be re-checked next day via the mapping/data TTLs.
+    const headers = { Authorization: `Token ${env.BSD_API_KEY}` };
+    const heatRes = await advGet(ctx, advCacheKey('bsd-heatmaps', bsd.match.id), 6 * 3600,
+      `${BSD_BASE}/events/${encodeURIComponent(bsd.match.id)}/heatmaps/`, headers);
+    if (!heatRes.ok) sawError = true;
+    const heatmap = parseBsdHeatmaps(heatRes.data, bsd.match, nameById);
+    if (heatmap) { body.heatmap = heatmap; used.add('bsd'); }
+  }
+
+  if ((body.xg.home == null && body.xg.away == null) && body.shots.length > 0) {
+    body.xg = xgFromShots(body.shots);
+  }
+  body.sourcesUsed = ['bsd', 'pitchapi'].filter((s) => used.has(s));
+  const hasData = body.shots.length > 0 || body.momentum.length > 0
+    || body.ratings.length > 0 || body.heatmap != null
+    || body.xg.home != null || body.xg.away != null;
+  if (!hasData) body.reason = sawError ? 'upstream_error' : 'no_data';
+  return json(body);
+}
+
 const API_FEATURES = [
   'fixtures', 'live', 'leagues', 'league', 'team', 'standings-form-zones',
   'match-events-lineups-coach-commentary-h2h', 'search-ranked',
   'player', 'players-top', 'news-espn-rss', 'news-transfers-filtered',
   'fantasy-pool-virtual-prices', 'ws-token', 'webhooks-fcm',
+  'match-advanced-bsd-pitchapi',
 ];
 
 // WebSocket token: minted server-side so the API key never reaches the app.
@@ -2030,7 +2664,9 @@ export default {
 
     const configured = Boolean(env.GOAL_API_KEY);
     if ((path === '/v1/health' || path === '/health') && request.method === 'GET') {
-      return json({ ok: true, configured });
+      // sources: which complementary keys are configured (booleans only,
+      // never values) so the app can show honest empty states.
+      return json({ ok: true, configured, sources: advancedSources(env) });
     }
     // Version + news do not need the GOAL key (news is ESPN RSS).
     if ((path === '/v1/version' || path === '/v1/news') && request.method === 'GET') {
@@ -2042,6 +2678,16 @@ export default {
     if (path === '/v1/webhooks/goalapi') {
       if (request.method !== 'POST') return errorJson(405, 'method_not_allowed', 'only POST is supported');
       return handleGoalWebhook(env, request);
+    }
+    // Advanced data is independent of the GOAL key (BSD/PitchAPI secrets).
+    if (path === '/v1/match/advanced') {
+      if (request.method !== 'GET') return errorJson(405, 'method_not_allowed', 'only GET is supported');
+      if (rateLimited(request)) return errorJson(429, 'rate_limited', 'too many requests, slow down');
+      try {
+        return await handleMatchAdvanced(env, ctx, url);
+      } catch {
+        return errorJson(500, 'internal', 'internal error');
+      }
     }
     if (path === '/v1/ws-token') {
       if (request.method !== 'POST') return errorJson(405, 'method_not_allowed', 'only POST is supported');

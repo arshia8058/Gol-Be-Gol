@@ -11,6 +11,16 @@ import worker, {
   normalizeEvents,
   normalizeLineups,
   normalizeStats,
+  teamNameScore,
+  pickAdvancedMatch,
+  parseBsdStats,
+  parseBsdRatings,
+  parseBsdHeatmaps,
+  bsdNameMap,
+  parsePitchShots,
+  parsePitchMomentum,
+  parsePitchRatings,
+  parsePitchHeatmaps,
   teamNameFa,
   leagueNameFa,
 } from '../src/index.js';
@@ -32,7 +42,7 @@ function mockUpstream(overrides = {}) {
   upstreamCalls = [];
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(String(url));
-    upstreamCalls.push({ url: String(url), auth: init.headers?.Authorization });
+    upstreamCalls.push({ url: String(url), auth: init.headers?.Authorization, headers: init.headers ?? {} });
     for (const [needle, reply] of Object.entries(overrides)) {
       if (String(url).includes(needle)) {
         if (reply && typeof reply === 'object' && '__text' in reply) {
@@ -92,7 +102,7 @@ afterEach(() => {
 test('health reports configured=false without a secret, and does not 503', async () => {
   const res = await get('/v1/health', {});
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, configured: false });
+  assert.deepEqual(await res.json(), { ok: true, configured: false, sources: { bsd: false, pitchapi: false } });
 });
 
 test('missing secret -> 503 not_configured on data routes, no upstream call', async () => {
@@ -915,4 +925,293 @@ test('player detail live-shape: passesAccuracy count -> percent, placeholder min
   // A true percent passes through; an impossible count becomes null.
   assert.equal(normalizePlayerDetail({ passes: 100, passesAccuracy: 78.5 }, {}, 'x').statistics.passAccuracy, 78.5);
   assert.equal(normalizePlayerDetail({ passes: 100, passesAccuracy: 384 }, {}, 'x').statistics.passAccuracy, null);
+});
+
+// --- advanced data: BSD + PitchAPI (doc-derived fixtures) -------------------
+// Shapes below are DOC-DERIVED from the official docs (BSD
+// sports.bzzoiro.com/docs/football/events/ + OpenAPI; PitchAPI
+// pitchapi.dev/docs + llms-full.txt), not live responses. No real keys.
+
+const ADV_ENV = { GOAL_API_KEY: 'test-only-fake-key', BSD_API_KEY: 'test-bsd-fake', PITCHAPI_KEY: 'test-pitch-fake' };
+
+const bsdSearchFx = {
+  count: 1, next: null, previous: null,
+  results: [{
+    id: 999, league_id: 1, home_team_id: 11, home_team: 'Fulham',
+    away_team_id: 22, away_team: 'Arsenal',
+    event_date: '2026-12-30T19:45:00Z', status: 'finished',
+    home_score: 1, away_score: 2,
+  }],
+};
+const bsdStatsFx = {
+  event_id: 999, xg_estimated: false,
+  stats: {
+    home: { ball_possession: 41, total_shots: 9, xg: { actual: 1.12, estimated: false } },
+    away: { ball_possession: 59, total_shots: 14, xg: { actual: 2.03, estimated: false } },
+  },
+  shotmap: [
+    { player_id: 501, home: true, min: 23, type: 'goal', sit: 'assisted', body: 'left-foot', pos: { x: 11.8, y: 44.1, z: 0 }, xg: 0.34, xgot: 0.61, xg_estimated: false },
+    { player_id: 601, home: false, min: 67, type: 'save', sit: 'regular', pos: { x: 9.0, y: 52.0 }, xg: 0.41, xgot: 0.55 },
+    { player_id: 601, home: false, min: 121, type: 'goal', sit: 'shootout', pos: { x: 11.0, y: 50.0 }, xg: null, xgot: null },
+  ],
+  momentum: [{ m: 1, v: 12 }, { m: 45.5, v: -215 }, { m: 90.5, v: 40 }],
+  average_positions: {
+    home: [{ player_id: 501, name: 'R. Jimenez', pos: 'F', x: 61.5, y: 38.0, n: 54 }],
+    away: [{ player_id: 601, name: 'B. Saka', pos: 'F', x: 66.0, y: 30.0, n: 61 }],
+  },
+};
+const bsdPlayerStatsFx = {
+  event_id: 999, count: 3,
+  player_stats: [
+    { player_id: 501, team_id: 11, minutes_played: 90, rating: 7.8, bsd_rating: 7.5 },
+    { player_id: 601, team_id: 22, minutes_played: 88, rating: 8.4, bsd_rating: 8.1 },
+    { player_id: 502, team_id: 11, minutes_played: 0, rating: null, bsd_rating: null },
+  ],
+};
+const bsdHeatmapsFx = {
+  event_id: 999, count: 2,
+  heatmaps: [
+    { player_id: 501, team_id: 11, minutes_played: 90, points: [{ x: 80, y: 50 }, { x: 81, y: 52 }, { x: 10, y: 50 }] },
+    { player_id: 601, team_id: 22, minutes_played: 88, points: [{ x: 70, y: 20 }] },
+  ],
+};
+const pitchDateFx = {
+  data: {
+    date: '2026-12-30',
+    matches: [{
+      id: 'm_1', league: { id: 'l_1', name: 'Premier League' },
+      home_team: { id: 't_home', name: 'Fulham' },
+      away_team: { id: 't_away', name: 'Arsenal' },
+      time_utc: '2026-12-30T19:45:00Z', status: 'finished', score_home: 1, score_away: 2,
+    }],
+  },
+};
+const pitchShotsFx = {
+  data: {
+    match_id: 'm_1',
+    periods: [{
+      period: 'FirstHalf',
+      shots: [{
+        id: 's_1', player: { id: 'p_1', name: 'R. Jimenez' }, team_id: 't_home',
+        x: 92.6, y: 30.0, expected_goals: 0.34, expected_goals_on_target: 0.61,
+        is_on_target: true, minute: 23, event_type: 'Goal',
+      }],
+    }, {
+      period: 'SecondHalf',
+      shots: [{
+        id: 's_2', player: { id: 'p_2', name: 'B. Saka' }, team_id: 't_away',
+        x: 95.6, y: 35.4, expected_goals: 0.41, minute: 67, event_type: 'AttemptSaved',
+      }],
+    }],
+  },
+};
+const pitchMomentumFx = { data: { match_id: 'm_1', points: [{ minute: 1, value: 0.02 }, { minute: 34, value: 0.87 }, { minute: 80, value: -0.4 }] } };
+const pitchHeatmapsFx = {
+  data: {
+    match_id: 'm_1',
+    grid: { length: 16, width: 12, frame: 'acting_ltr', cell_length_m: 6.5625, cell_width_m: 5.6667 },
+    teams: [
+      { team: { id: 't_home', name: 'Fulham' }, side: 'home', actions: 812, cells: [[3, 6, 14], [12, 5, 9]] },
+      { team: { id: 't_away', name: 'Arsenal' }, side: 'away', actions: 940, cells: [[4, 6, 11], [13, 6, 7]] },
+    ],
+    players: [
+      { player: { id: 'p_1', name: 'R. Jimenez' }, team: { id: 't_home', name: 'Fulham' }, side: 'home', actions: 55, cells: [[12, 5, 9]] },
+    ],
+  },
+};
+const pitchPlayersFx = {
+  data: [{
+    player: { id: 'p_1', name: 'R. Jimenez' }, team_id: 't_home',
+    stats: [{ key: 'top_stats', stats: {
+      Goals: { key: 'goals', stat: { type: 'integer', value: 1 } },
+      'Minutes played': { key: 'minutes_played', stat: { type: 'integer', value: 90 } },
+      Rating: { key: 'rating', stat: { type: 'double', value: 7.8 } },
+    } }],
+  }],
+};
+
+test('health sources flags reflect configured keys only, never values', async () => {
+  const res = await get('/v1/health', ADV_ENV);
+  const body = await res.json();
+  assert.deepEqual(body.sources, { bsd: true, pitchapi: true });
+  assert.ok(!JSON.stringify(body).includes('test-bsd-fake'));
+  assert.ok(!JSON.stringify(body).includes('test-pitch-fake'));
+  const partial = await (await get('/v1/health', { BSD_API_KEY: 'x' })).json();
+  assert.deepEqual(partial.sources, { bsd: true, pitchapi: false });
+});
+
+test('advanced: missing keys -> honest empty 200, no upstream call; bad params 400', async () => {
+  const res = await get('/v1/match/advanced?date=2026-12-30&home=Fulham&away=Arsenal&status=finished', {});
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.configured, { bsd: false, pitchapi: false });
+  assert.deepEqual(body.matched, { bsd: false, pitchapi: false });
+  assert.equal(body.reason, 'not_configured');
+  assert.deepEqual(body.shots, []);
+  assert.equal(body.heatmap, null);
+  assert.deepEqual(body.xg, { home: null, away: null });
+  assert.deepEqual(body.sourcesUsed, []);
+  assert.equal(upstreamCalls.length, 0);
+  assert.equal((await get('/v1/match/advanced?date=nope&home=Fulham&away=Arsenal', ADV_ENV)).status, 400);
+  assert.equal((await get('/v1/match/advanced?date=2026-12-30&home=Fulham', ADV_ENV)).status, 400);
+});
+
+test('advanced: scheduled match spends no quota', async () => {
+  const body = await (await get('/v1/match/advanced?date=2027-01-05&home=Fulham&away=Arsenal&status=scheduled', ADV_ENV)).json();
+  assert.equal(body.reason, 'not_finished');
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('advanced matching: exact/alias accepted, wrong/women/swapped rejected', () => {
+  assert.equal(teamNameScore('Arsenal FC', 'Arsenal'), 1);
+  assert.equal(teamNameScore('Man Utd', 'Manchester United'), 1);
+  assert.equal(teamNameScore('Tottenham Hotspur', 'Spurs'), 1);
+  assert.equal(teamNameScore('Brighton & Hove Albion', 'Brighton'), 1);
+  assert.equal(teamNameScore('Arsenal', 'Arsenal Tula'), 0.6); // weak alone, needs exact opponent
+  assert.equal(teamNameScore('Newcastle United', 'Newcastle United Jets'), 0);
+  assert.equal(teamNameScore('Arsenal', 'Arsenal Women'), 0);
+  assert.equal(teamNameScore('Manchester United', 'Manchester City'), 0);
+  const cand = [{ id: '1', homeName: 'Arsenal', awayName: 'Fulham' }];
+  assert.equal(pickAdvancedMatch(cand, 'Fulham', 'Arsenal'), null); // swapped orientation
+  assert.equal(pickAdvancedMatch(cand, 'Arsenal', 'Fulham').id, '1');
+  // Live-probe regression: GOAL "Felgueiras 1932"/"Estrela" vs BSD-style
+  // "Felgueiras"/"Estrela Amadora" must match; two weak sides must not.
+  assert.equal(pickAdvancedMatch(
+    [{ id: '7', homeName: 'Felgueiras', awayName: 'Estrela Amadora' }],
+    'Felgueiras 1932', 'Estrela').id, '7');
+  assert.equal(pickAdvancedMatch(
+    [{ id: '8', homeName: 'Arsenal Tula', awayName: 'Fulham Rovers' }],
+    'Arsenal', 'Fulham'), null);
+  const dup = [
+    { id: '1', homeName: 'Fulham', awayName: 'Arsenal' },
+    { id: '2', homeName: 'Fulham', awayName: 'Arsenal' },
+  ];
+  assert.equal(pickAdvancedMatch(dup, 'Fulham', 'Arsenal'), null); // ambiguous tie
+});
+
+test('BSD parsers: shotmap/momentum scaling/xg/ratings/heatmap binning', () => {
+  const names = bsdNameMap(bsdStatsFx, null);
+  const parsed = parseBsdStats(bsdStatsFx, names);
+  assert.equal(parsed.shots.length, 2); // shootout row excluded
+  assert.deepEqual(parsed.shots[0], {
+    minute: 23, side: 'home', player: 'R. Jimenez', x: 88.2, y: 44.1,
+    xg: 0.34, xgot: 0.61, outcome: 'goal',
+  });
+  assert.equal(parsed.momentum[1].value, -100); // -215 scaled per match
+  assert.deepEqual(parsed.xg, { home: 1.12, away: 2.03 });
+  const match = { homeTeamId: 11, awayTeamId: 22 };
+  const ratings = parseBsdRatings(bsdPlayerStatsFx, match, names);
+  assert.equal(ratings.length, 2); // unused sub (0 min, null rating) dropped
+  assert.equal(ratings[0].player, 'B. Saka');
+  assert.equal(ratings[0].side, 'away');
+  const heat = parseBsdHeatmaps(bsdHeatmapsFx, match, names);
+  assert.equal(heat.source, 'bsd');
+  assert.equal(heat.cols, 16);
+  assert.equal(heat.home.find((c) => c.x === 12 && c.y === 6).value, 2);
+  assert.equal(heat.players.length, 2);
+});
+
+test('PitchAPI parsers: metres->100, fractional momentum, heatmap frames, ratings', () => {
+  const match = { homeTeamId: 't_home', awayTeamId: 't_away' };
+  const shots = parsePitchShots(pitchShotsFx, match);
+  assert.equal(shots.length, 2);
+  assert.equal(shots[0].x, 88.19); // 92.6m / 105
+  assert.equal(shots[0].side, 'home');
+  assert.equal(shots[1].xgot, null); // omitted upstream -> null, never 0
+  assert.equal(shots[0].outcome, 'goal');
+  assert.equal(shots[1].outcome, 'saved'); // AttemptSaved normalized to app enum
+  const mom = parsePitchMomentum(pitchMomentumFx);
+  assert.equal(mom[1].value, 87); // fractional series scaled x100, + = home
+  const heat = parsePitchHeatmaps(pitchHeatmapsFx);
+  assert.equal(heat.source, 'pitchapi');
+  assert.deepEqual(heat.away[0], { x: 4, y: 6, value: 11 });
+  const mirrored = parsePitchHeatmaps({
+    data: { ...pitchHeatmapsFx.data, grid: { length: 16, width: 12, frame: 'home_ltr' } },
+  });
+  assert.equal(mirrored.away[0].x, 11); // 15-4, back to acting frame
+  assert.equal(mirrored.home[0].x, 3); // home untouched
+  const ratings = parsePitchRatings(pitchPlayersFx, match);
+  assert.deepEqual(ratings, [{ player: 'R. Jimenez', side: 'home', rating: 7.8, minutes: 90 }]);
+});
+
+test('advanced finished: BSD shots/ratings/xg + PitchAPI heatmap, cached, auth headers', async () => {
+  mockUpstream({
+    'sports.bzzoiro.com/api/v2/events/?': bsdSearchFx,
+    '/events/999/stats/': bsdStatsFx,
+    '/events/999/player-stats/': bsdPlayerStatsFx,
+    '/events/999/heatmaps/': bsdHeatmapsFx,
+    'api.pitchapi.dev/v1/date/': pitchDateFx,
+    'api.pitchapi.dev/v1/matches/m_1/heatmaps': pitchHeatmapsFx,
+  });
+  const path = '/v1/match/advanced?date=2026-12-30&home=Fulham&away=Arsenal&status=finished';
+  const body = await (await get(path, ADV_ENV)).json();
+  assert.deepEqual(body.configured, { bsd: true, pitchapi: true });
+  assert.deepEqual(body.matched, { bsd: true, pitchapi: true });
+  assert.equal(body.reason, null);
+  assert.equal(body.shots.length, 2);
+  assert.equal(body.ratings.length, 2);
+  assert.deepEqual(body.xg, { home: 1.12, away: 2.03 });
+  assert.equal(body.heatmap.source, 'pitchapi'); // PitchAPI heatmap preferred
+  assert.deepEqual(body.sourcesUsed, ['bsd', 'pitchapi']);
+  // BSD heatmap fallback not fetched; PitchAPI shots not fetched (BSD filled).
+  assert.ok(!upstreamCalls.some((c) => c.url.includes('/events/999/heatmaps/')));
+  assert.ok(!upstreamCalls.some((c) => c.url.includes('/matches/m_1/shots')));
+  const bsdCall = upstreamCalls.find((c) => c.url.includes('sports.bzzoiro.com'));
+  assert.equal(bsdCall.headers.Authorization, 'Token test-bsd-fake');
+  const pitchCall = upstreamCalls.find((c) => c.url.includes('api.pitchapi.dev'));
+  assert.equal(pitchCall.headers['X-API-KEY'], 'test-pitch-fake');
+  assert.ok(upstreamCalls.every((c) => !c.url.includes('test-bsd-fake') && !c.url.includes('test-pitch-fake')));
+  const calls = upstreamCalls.length;
+  const again = await (await get(path, ADV_ENV)).json();
+  assert.equal(again.shots.length, 2);
+  assert.equal(upstreamCalls.length, calls); // mapping + data fully cached
+});
+
+test('advanced live: BSD only, PitchAPI never called', async () => {
+  mockUpstream({
+    'sports.bzzoiro.com/api/v2/events/?': bsdSearchFx,
+    '/events/999/stats/': bsdStatsFx,
+    '/events/999/player-stats/': bsdPlayerStatsFx,
+  });
+  const body = await (await get('/v1/match/advanced?date=2026-12-30&home=Fulham&away=Arsenal&status=live', ADV_ENV)).json();
+  assert.deepEqual(body.matched, { bsd: true, pitchapi: false });
+  assert.equal(body.shots.length, 2);
+  assert.equal(body.heatmap, null);
+  assert.ok(!upstreamCalls.some((c) => c.url.includes('pitchapi')));
+});
+
+test('advanced finished PitchAPI-only: fills shots/momentum/heatmap/ratings', async () => {
+  mockUpstream({
+    'api.pitchapi.dev/v1/date/': pitchDateFx,
+    'api.pitchapi.dev/v1/matches/m_1/heatmaps': pitchHeatmapsFx,
+    'api.pitchapi.dev/v1/matches/m_1/shots': pitchShotsFx,
+    'api.pitchapi.dev/v1/matches/m_1/momentum': pitchMomentumFx,
+    'api.pitchapi.dev/v1/matches/m_1/players': pitchPlayersFx,
+  });
+  const env = { PITCHAPI_KEY: 'test-pitch-fake' }; // no GOAL/BSD keys needed
+  const body = await (await get('/v1/match/advanced?date=2026-12-30&home=Fulham&away=Arsenal&status=finished', env)).json();
+  assert.deepEqual(body.matched, { bsd: false, pitchapi: true });
+  assert.equal(body.shots.length, 2);
+  assert.equal(body.momentum[1].value, 87);
+  assert.equal(body.ratings.length, 1);
+  assert.equal(body.heatmap.source, 'pitchapi');
+  assert.deepEqual(body.xg, { home: 0.34, away: 0.41 }); // summed from shots
+  assert.deepEqual(body.sourcesUsed, ['pitchapi']);
+});
+
+test('advanced no_match: wrong fixture never attached, negative-cached', async () => {
+  const wrongBsd = { results: [{ id: 5, home_team: 'Arsenal', away_team: 'Chelsea', home_team_id: 22, away_team_id: 33 }] };
+  const wrongPitch = { data: { matches: [{ id: 'm_9', home_team: { id: 't_a', name: 'Arsenal' }, away_team: { id: 't_c', name: 'Chelsea' } }] } };
+  mockUpstream({
+    'sports.bzzoiro.com/api/v2/events/?': wrongBsd,
+    'api.pitchapi.dev/v1/date/': wrongPitch,
+  });
+  const path = '/v1/match/advanced?date=2026-12-30&home=Fulham&away=Arsenal&status=finished';
+  const body = await (await get(path, ADV_ENV)).json();
+  assert.deepEqual(body.matched, { bsd: false, pitchapi: false });
+  assert.equal(body.reason, 'no_match');
+  assert.deepEqual(body.shots, []);
+  const calls = upstreamCalls.length;
+  await get(path, ADV_ENV);
+  assert.equal(upstreamCalls.length, calls); // negative mapping cached
 });

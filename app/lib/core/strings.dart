@@ -339,6 +339,72 @@ class S {
       : 'Android may ask to allow installs from this app; enable it and try again.';
   String get notifRedCard => fa ? 'کارت قرمز' : 'Red cards';
 
+  // Advanced match data (shot map / momentum / ratings / heatmap)
+  String get shotMap => fa ? 'نقشه شوت' : 'Shot map';
+  String get momentum => fa ? 'مومنتوم' : 'Momentum';
+  String get playerRatings => fa ? 'امتیاز بازیکنان' : 'Player ratings';
+  String get heatmap => fa ? 'هیت‌مپ' : 'Heatmap';
+  String get allShots => fa ? 'همه' : 'All';
+  String get expectedGoals =>
+      fa ? 'گل مورد انتظار (xG)' : 'Expected goals (xG)';
+  String get shotGoal => fa ? 'گل' : 'Goal';
+  String get shotOnTarget => fa ? 'در چارچوب' : 'On target';
+  String get shotOffTarget => fa ? 'خارج از چارچوب' : 'Off target';
+  String get shotBlocked => fa ? 'بلاک‌شده' : 'Blocked';
+  String get shotSaved => fa ? 'مهار شده' : 'Saved';
+  String get shotOther => fa ? 'شوت' : 'Shot';
+  String get shotMapHint => fa
+      ? 'اندازه هر نقطه بر اساس xG همان شوت است؛ روی نقطه یا ردیف بزن تا جزئیاتش بیاید.'
+      : 'Dot size follows each shot\'s xG; tap a dot or a row for detail.';
+  String get noShots => fa
+      ? 'هنوز شوتی برای این بازی ثبت نشده'
+      : 'No shots recorded for this match yet';
+  String get momentumHint => fa
+      ? 'فشار حمله در هر دقیقه؛ ستون سبز یعنی فشار تیم میزبان و ستون نارنجی یعنی فشار تیم مهمان.'
+      : 'Attacking pressure per minute; green bars are home pressure, orange bars away pressure.';
+  String get noMomentum => fa
+      ? 'داده مومنتوم برای این بازی نیست'
+      : 'No momentum data for this match';
+  String get noRatings => fa
+      ? 'امتیاز بازیکنان برای این بازی نیست'
+      : 'No player ratings for this match';
+  String get heatmapTeam => fa ? 'کل تیم' : 'Whole team';
+  String get heatmapNote => fa
+      ? 'هیت‌مپ داده بعد از بازی است و ممکن است چند ساعت بعد از پایان بازی منتشر شود؛ زنده نیست.'
+      : 'Heatmaps are post-match data and may appear hours after full time; they are not live.';
+  String get heatmapAfterMatch => fa
+      ? 'هیت‌مپ بعد از پایان بازی می‌آید و ممکن است چند ساعت طول بکشد.'
+      : 'The heatmap arrives after the match and may take a few hours.';
+  String get heatmapNotYet => fa
+      ? 'هیت‌مپ این بازی هنوز منتشر نشده؛ ممکن است چند ساعت بعد از پایان بازی بیاید.'
+      : 'This match\'s heatmap is not published yet; it may appear hours after full time.';
+  String get attackingDirection =>
+      fa ? 'جهت حمله: از چپ به راست' : 'Attacking left to right';
+  String get advancedNotConfigured => fa
+      ? 'منبع داده پیشرفته هنوز وصل نشده'
+      : 'Advanced data source not connected yet';
+  String get advancedNotConfiguredHint => fa
+      ? 'نقشه شوت، مومنتوم، امتیاز بازیکنان و هیت‌مپ وقتی منبع داده وصل شود اینجا می‌آیند.'
+      : 'Shot map, momentum, player ratings and heatmap will appear here once the data source is connected.';
+  String get advancedNoMatch => fa
+      ? 'این بازی در منبع داده پیشرفته پیدا نشد'
+      : 'This match was not found in the advanced data source';
+  String get advancedUnsupportedLeague => fa
+      ? 'داده پیشرفته برای این لیگ در دسترس نیست'
+      : 'Advanced data is not available for this league';
+  String get advancedUnsupportedHint => fa
+      ? 'منبع‌های نقشه شوت و هیت‌مپ این لیگ را پوشش نمی‌دهند؛ بقیه بخش‌های بازی مثل همیشه کار می‌کنند.'
+      : 'The shot-map and heatmap sources do not cover this league; the rest of the match page works as usual.';
+  String get advancedNotStarted =>
+      fa ? 'بازی هنوز شروع نشده' : 'The match has not started yet';
+  String get advancedNotStartedHint => fa
+      ? 'نقشه شوت و مومنتوم از شروع بازی اینجا می‌آیند.'
+      : 'The shot map and momentum will appear here once the match starts.';
+  String get advancedSpoilerHint => fa
+      ? 'حالت بدون اسپویل روشن است؛ این بخش نتیجه بازی را لو می‌دهد.'
+      : 'Spoiler-free mode is on; this section would reveal the result.';
+  String get dataFrom => fa ? 'منبع داده' : 'Data from';
+
   // Notifications (also used by the background worker)
   String goalNotifTitle(String team) => fa ? 'گل! $team' : 'Goal! $team';
   String kickoffNotifTitle(String match) =>
