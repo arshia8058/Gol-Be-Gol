@@ -1,0 +1,316 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/format.dart';
+import '../core/strings.dart';
+import 'models.dart';
+
+/// Preference keys. The background worker reads the same keys directly, so
+/// keep names stable.
+abstract final class PrefKeys {
+  static const lang = 'lang';
+  static const themeMode = 'themeMode';
+  static const notifEnabled = 'notifEnabled';
+  static const notifGoal = 'notifGoal';
+  static const notifKickoff = 'notifKickoff';
+  static const notifFulltime = 'notifFulltime';
+  static const tzId = 'tzId';
+  static const textScale = 'textScale';
+  static const spoilerFree = 'spoilerFree';
+  static const jalali = 'jalali';
+  static const liveSocket = 'liveSocket';
+  static const favTeams = 'favTeams'; // JSON list of TeamRef
+  static const favLeagues = 'favLeagues'; // JSON list of LeagueRef
+  static const notifyMatches = 'notifyMatches'; // JSON list of Match
+  static const matchSnapshots = 'matchSnapshots'; // JSON map id -> "h-a-status"
+  static const fixturesCachePrefix =
+      'fixturesCache:'; // + yyyy-MM-dd -> raw JSON
+  static const fixturesCacheAt = 'fixturesCacheAt:'; // + yyyy-MM-dd -> epoch ms
+}
+
+/// App-wide state: settings, favorites, spoiler reveals. Persisted to
+/// SharedPreferences; widgets listen via ListenableBuilder.
+class AppState extends ChangeNotifier {
+  AppState(this._prefs) {
+    _load();
+  }
+
+  final SharedPreferences _prefs;
+
+  static Future<AppState> load() async =>
+      AppState(await SharedPreferences.getInstance());
+
+  // Settings ---------------------------------------------------------------
+  String lang = 'fa';
+  ThemeMode themeMode = ThemeMode.dark;
+  bool notifEnabled = true;
+  bool notifGoal = true;
+  bool notifKickoff = true;
+  bool notifFulltime = true;
+  String tzId = 'tehran';
+  double textScale = 1.0;
+  bool spoilerFree = false;
+  bool jalali = true;
+  bool liveSocket = false;
+
+  bool get fa => lang == 'fa';
+  S get s => S.of(lang);
+  TzOption get tz => tzById(tzId);
+
+  // Favorites --------------------------------------------------------------
+  final List<TeamRef> favTeams = [];
+  final List<LeagueRef> favLeagues = [];
+
+  /// Matches the user asked to be notified about (full Match snapshots so the
+  /// favorites screen and background worker work offline).
+  final List<Match> notifyMatches = [];
+
+  bool isFavTeam(String id) => favTeams.any((t) => t.id == id);
+  bool isFavLeague(String id) => favLeagues.any((l) => l.id == id);
+  bool isNotifyMatch(String id) => notifyMatches.any((m) => m.id == id);
+
+  // Spoiler-free -----------------------------------------------------------
+  final Set<String> _revealed = {};
+
+  /// True when the score of [matchId] must be hidden right now.
+  bool scoreHidden(String matchId) =>
+      spoilerFree && !_revealed.contains(matchId);
+
+  void reveal(String matchId) {
+    if (_revealed.add(matchId)) notifyListeners();
+  }
+
+  // Loading / saving -------------------------------------------------------
+  void _load() {
+    lang = _prefs.getString(PrefKeys.lang) ?? 'fa';
+    themeMode = switch (_prefs.getString(PrefKeys.themeMode)) {
+      'light' => ThemeMode.light,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.dark,
+    };
+    notifEnabled = _prefs.getBool(PrefKeys.notifEnabled) ?? true;
+    notifGoal = _prefs.getBool(PrefKeys.notifGoal) ?? true;
+    notifKickoff = _prefs.getBool(PrefKeys.notifKickoff) ?? true;
+    notifFulltime = _prefs.getBool(PrefKeys.notifFulltime) ?? true;
+    tzId = _prefs.getString(PrefKeys.tzId) ?? 'tehran';
+    textScale = _prefs.getDouble(PrefKeys.textScale) ?? 1.0;
+    spoilerFree = _prefs.getBool(PrefKeys.spoilerFree) ?? false;
+    jalali = _prefs.getBool(PrefKeys.jalali) ?? true;
+    liveSocket = _prefs.getBool(PrefKeys.liveSocket) ?? false;
+
+    favTeams
+      ..clear()
+      ..addAll(_decodeList(PrefKeys.favTeams, TeamRef.fromJson));
+    favLeagues
+      ..clear()
+      ..addAll(_decodeList(PrefKeys.favLeagues, LeagueRef.fromJson));
+    notifyMatches
+      ..clear()
+      ..addAll(_decodeList(PrefKeys.notifyMatches, Match.fromJson));
+  }
+
+  List<T> _decodeList<T>(
+    String key,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    try {
+      final raw = _prefs.getString(key);
+      if (raw == null || raw.isEmpty) return const [];
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (e is Map) fromJson(Map<String, dynamic>.from(e)),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _saveFavorites() async {
+    await _prefs.setString(
+      PrefKeys.favTeams,
+      jsonEncode([for (final t in favTeams) t.toJson()]),
+    );
+    await _prefs.setString(
+      PrefKeys.favLeagues,
+      jsonEncode([for (final l in favLeagues) l.toJson()]),
+    );
+    await _prefs.setString(
+      PrefKeys.notifyMatches,
+      jsonEncode([for (final m in notifyMatches) m.toJson()]),
+    );
+  }
+
+  // Mutations --------------------------------------------------------------
+  Future<void> setLang(String v) async {
+    lang = v;
+    await _prefs.setString(PrefKeys.lang, v);
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode v) async {
+    themeMode = v;
+    await _prefs.setString(PrefKeys.themeMode, v.name);
+    notifyListeners();
+  }
+
+  Future<void> setNotif({
+    bool? enabled,
+    bool? goal,
+    bool? kickoff,
+    bool? fulltime,
+  }) async {
+    if (enabled != null) {
+      notifEnabled = enabled;
+      await _prefs.setBool(PrefKeys.notifEnabled, enabled);
+    }
+    if (goal != null) {
+      notifGoal = goal;
+      await _prefs.setBool(PrefKeys.notifGoal, goal);
+    }
+    if (kickoff != null) {
+      notifKickoff = kickoff;
+      await _prefs.setBool(PrefKeys.notifKickoff, kickoff);
+    }
+    if (fulltime != null) {
+      notifFulltime = fulltime;
+      await _prefs.setBool(PrefKeys.notifFulltime, fulltime);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setTz(String v) async {
+    tzId = v;
+    await _prefs.setString(PrefKeys.tzId, v);
+    notifyListeners();
+  }
+
+  Future<void> setTextScale(double v) async {
+    textScale = v;
+    await _prefs.setDouble(PrefKeys.textScale, v);
+    notifyListeners();
+  }
+
+  Future<void> setSpoilerFree(bool v) async {
+    spoilerFree = v;
+    if (!v) _revealed.clear();
+    await _prefs.setBool(PrefKeys.spoilerFree, v);
+    notifyListeners();
+  }
+
+  Future<void> setJalali(bool v) async {
+    jalali = v;
+    await _prefs.setBool(PrefKeys.jalali, v);
+    notifyListeners();
+  }
+
+  Future<void> setLiveSocket(bool v) async {
+    liveSocket = v;
+    await _prefs.setBool(PrefKeys.liveSocket, v);
+    notifyListeners();
+  }
+
+  Future<void> toggleFavTeam(TeamRef team) async {
+    if (isFavTeam(team.id)) {
+      favTeams.removeWhere((t) => t.id == team.id);
+    } else {
+      favTeams.add(team);
+    }
+    await _saveFavorites();
+    notifyListeners();
+  }
+
+  Future<void> toggleFavLeague(LeagueRef league) async {
+    if (isFavLeague(league.id)) {
+      favLeagues.removeWhere((l) => l.id == league.id);
+    } else {
+      favLeagues.add(league);
+    }
+    await _saveFavorites();
+    notifyListeners();
+  }
+
+  /// Adds/removes a match from the notification list. Returns the new state.
+  Future<bool> toggleNotifyMatch(Match match) async {
+    final on = isNotifyMatch(match.id);
+    if (on) {
+      notifyMatches.removeWhere((m) => m.id == match.id);
+    } else {
+      notifyMatches.add(match);
+    }
+    await _saveFavorites();
+    notifyListeners();
+    return !on;
+  }
+
+  /// Refreshes a stored notify-match snapshot with fresher data.
+  Future<void> updateNotifyMatch(Match match) async {
+    final i = notifyMatches.indexWhere((m) => m.id == match.id);
+    if (i < 0) return;
+    notifyMatches[i] = match;
+    await _saveFavorites();
+    notifyListeners();
+  }
+}
+
+/// Inherited access to [AppState].
+class AppScope extends InheritedNotifier<AppState> {
+  const AppScope({super.key, required AppState state, required super.child})
+    : super(notifier: state);
+
+  static AppState of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+    assert(scope != null, 'AppScope not found');
+    return scope!.notifier!;
+  }
+}
+
+extension AppStateX on BuildContext {
+  AppState get app => AppScope.of(this);
+}
+
+/// Offline fixtures cache: last successful response per date, raw JSON.
+class FixturesCache {
+  FixturesCache(this._prefs);
+  final SharedPreferences _prefs;
+
+  static Future<FixturesCache> load() async =>
+      FixturesCache(await SharedPreferences.getInstance());
+
+  Future<void> save(String date, List<LeagueGroup> groups) async {
+    final raw = jsonEncode({
+      'date': date,
+      'leagues': [
+        for (final g in groups)
+          {
+            ...g.league.toJson(),
+            'matches': [for (final m in g.matches) m.toJson()],
+          },
+      ],
+    });
+    await _prefs.setString('${PrefKeys.fixturesCachePrefix}$date', raw);
+    await _prefs.setInt(
+      '${PrefKeys.fixturesCacheAt}$date',
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  ({List<LeagueGroup> groups, DateTime savedAt})? read(String date) {
+    try {
+      final raw = _prefs.getString('${PrefKeys.fixturesCachePrefix}$date');
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final groups = [
+        for (final g in (j['leagues'] as List? ?? const []))
+          if (g is Map) LeagueGroup.fromJson(Map<String, dynamic>.from(g)),
+      ];
+      final at = _prefs.getInt('${PrefKeys.fixturesCacheAt}$date') ?? 0;
+      return (groups: groups, savedAt: DateTime.fromMillisecondsSinceEpoch(at));
+    } catch (_) {
+      return null;
+    }
+  }
+}

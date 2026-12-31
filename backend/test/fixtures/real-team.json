@@ -1,0 +1,236 @@
+{
+ "team": {
+  "id": "cmr7foowe2kf3rx06u6eu3rhl",
+  "name": "Arsenal FC",
+  "nameFa": "آرسنال",
+  "country": "England",
+  "founded": "1886",
+  "venue": "Emirates Stadium",
+  "venueCity": "London",
+  "venueCapacity": 60383,
+  "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+ },
+ "players": [
+  {
+   "id": "cmr7fopzr2kszrx06ymizbrq0",
+   "name": "David Raya",
+   "position": "Goalkeepers",
+   "number": 1,
+   "age": 31,
+   "nationality": null
+  },
+  {
+   "id": "cmr7foq1s2kudrx06yrpzcrkw",
+   "name": "Eberechi Eze",
+   "position": "Midfielders",
+   "number": 10,
+   "age": 28,
+   "nationality": null
+  },
+  {
+   "id": "cmr7foq1e2ku3rx06kdfjfnvd",
+   "name": "Jurrien Timber",
+   "position": "Defenders",
+   "number": 12,
+   "age": 25,
+   "nationality": null
+  },
+  {
+   "id": "cmr7fopyw2kslrx06ft3009mp",
+   "name": "Kepa Arrizabalaga",
+   "position": "Goalkeepers",
+   "number": 13,
+   "age": 32,
+   "nationality": null
+  },
+  {
+   "id": "cmr7foq262kufrx06slymtppf",
+   "name": "Viktor Gyokeres",
+   "position": "Forwards",
+   "number": 14,
+   "age": 28,
+   "nationality": null
+  }
+ ],
+ "fixtures": [
+  {
+   "id": "cmu75jv5g4dgckm083qphoc2z",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال",
+    "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+   },
+   "away": {
+    "id": "cmr7huvom3t6vrx06c9cpxs1a",
+    "name": "Ipswich Town",
+    "nameFa": "Ipswich Town",
+    "logo": "https://media.goal-api.com/badges/3121_ipswich-town.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-02T15:00:00.000Z",
+   "venue": "Emirates Stadium",
+   "referee": "R. Jones",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmu75jxut4ea6km08krnumz49",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال",
+    "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+   },
+   "away": {
+    "id": "cmr7hvaw93yvcrx06dt8w50gk",
+    "name": "Brentford",
+    "nameFa": "Brentford",
+    "logo": "https://media.goal-api.com/badges/3086_brentford.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-05T19:30:00.000Z",
+   "venue": "Emirates Stadium",
+   "referee": "P. Bankes",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmxffm7u5ufgas1079yx3zheq",
+   "leagueId": "cmr77dvkr005jrx06moiox5oh",
+   "leagueName": "FA Cup",
+   "leagueNameFa": "جام حذفی انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7hvav73yuirx06fzldzh3s",
+    "name": "Bradford City",
+    "nameFa": "Bradford City",
+    "logo": "https://media.goal-api.com/badges/3060_bradford-city.jpg"
+   },
+   "away": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال",
+    "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-08T19:45:00.000Z",
+   "venue": "Valley Parade",
+   "referee": null,
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/146_fa-cup.png"
+  }
+ ],
+ "results": [
+  {
+   "id": "cmu75jqpp4bt8km087jr857yf",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7hvad43yp8rx06hrv9xvja",
+    "name": "Crystal Palace",
+    "nameFa": "Crystal Palace",
+    "logo": "https://media.goal-api.com/badges/3429_crystal-palace.jpg"
+   },
+   "away": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال",
+    "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+   },
+   "homeScore": 1,
+   "awayScore": 1,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-27T19:00:00.000Z",
+   "venue": "Selhurst Park",
+   "referee": "P. Tierney",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmu75jf4z486rkm08lkn78mi8",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال",
+    "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+   },
+   "away": {
+    "id": "cmr7fp1wp2n8yrx061vxmb1a5",
+    "name": "Manchester United",
+    "nameFa": "منچستریونایتد",
+    "logo": "https://media.goal-api.com/badges/102_manchester-united.jpg"
+   },
+   "homeScore": 3,
+   "awayScore": 2,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-20T16:30:00.000Z",
+   "venue": "Emirates Stadium",
+   "referee": "J. Gillett",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmu74k3vnp9dgqu07uzuhi2hq",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال",
+    "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+   },
+   "away": {
+    "id": "cmr7hvavx3yv2rx06nfvmg7e0",
+    "name": "AFC Bournemouth",
+    "nameFa": "AFC Bournemouth",
+    "logo": "https://media.goal-api.com/badges/3071_afc-bournemouth.jpg"
+   },
+   "homeScore": 4,
+   "awayScore": 1,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-13T14:00:00.000Z",
+   "venue": "Emirates Stadium",
+   "referee": "A. Madley",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  }
+ ],
+ "stats": {
+  "played": 498,
+  "won": 296,
+  "drawn": 100,
+  "lost": 102,
+  "gf": 964,
+  "ga": 489,
+  "points": 988
+ }
+}

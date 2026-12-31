@@ -1,0 +1,162 @@
+# GolbeGol API — بک‌اند گل‌به‌گل
+
+Cloudflare Worker (`golbegol-api`) that proxies [GOAL API](https://goal-api.com/documentation)
+and returns a normalized JSON shape for the GolbeGol Android app. Plain
+JavaScript, no dependencies. App base URL: `https://golbegol-api.hsdoebc.workers.dev`
+
+ورکر کلادفلر که دادهٔ GOAL API را می‌گیرد و به شکل نرمال‌شده به اپ گل‌به‌گل
+می‌دهد. جاوااسکریپت ساده، بدون هیچ وابستگی.
+
+## ⚠️ Important / مهم
+
+- **GOAL API terms require the account holder to be 18 or older** (Terms §3:
+  "You must be at least 18 years of age to create an account…"). An adult must
+  own the GOAL API account and its API key. Do not register with a false date
+  of birth.
+  **طبق قوانین GOAL API صاحب حساب باید بالای ۱۸ سال باشد**؛ پس یک بزرگسال
+  باید حساب و کلید API را به نام خودش بگیرد. با تاریخ تولد جعلی ثبت‌نام نکنید.
+- The API key is confidential and must never be embedded in client-side code
+  (Terms §4). It lives **only** as the Worker secret `GOAL_API_KEY` — never
+  in the APK, this repo, or chat.
+  کلید API فقط به‌صورت سکرت روی ورکر می‌ماند؛ هرگز داخل اپ، ریپو یا چت نیاید.
+
+## Endpoints
+
+| Route | Description |
+|---|---|
+| `GET /v1/health` | `{ok:true, configured:boolean}` — works even without the secret |
+| `GET /v1/fixtures?date=YYYY-MM-DD` | Major leagues only (Iran, EPL, La Liga, Serie A, Bundesliga, Ligue 1, UCL), grouped by league |
+| `GET /v1/live` | All live matches, major leagues first |
+| `GET /v1/leagues` | The 7 major leagues with resolved ids |
+| `GET /v1/standings?leagueId=` | Normalized table rows |
+| `GET /v1/match?id=` | Match + events (goals/cards/subs merged) + lineups + stats + head-to-head |
+| `GET /v1/search?q=` | Leagues / teams / players |
+| `GET /v1/league?id=` | League + standings + past/upcoming fixtures + top scorers (subcall failure -> empty section) |
+| `GET /v1/team?id=` | Team + squad (`players`) + upcoming `fixtures` + recent `results` + season `stats` (or `null`) |
+| `POST /v1/ws-token` | Mints a GOAL WebSocket token server-side -> `{token, expiresIn}` (10/min/IP, no cache) |
+| `POST /v1/webhooks/goalapi` | GOAL webhook receiver -> FCM push to topics `match_<matchId>`, `team_<homeId>`, `team_<awayId>` |
+
+Match objects also carry `venue`, `referee`, `leagueLogo` and per-team `logo`
+when upstream provides them (`null` otherwise). Upstream DOES provide team
+badge / league logo URLs (Fixture `homeTeamBadge`, Team `badge`, League
+`logo` in the OpenAPI spec); they are passed through only — crest display is
+a licensing risk (GOAL Terms §7), so the app defaults to initials and should
+only show a logo if the rights question is settled. Lineup players carry
+`id`, `number`, `position` (group string: Goalkeepers/Defenders/Midfielders/
+Forwards, usable for a pitch view) and `ordinal` (`lineupPosition`, 1 = GK).
+Top scorers upstream have **no player/team ids** (names only), so
+`player.id`/`team.id` are usually `null` there.
+
+Errors are `{error:{code,message}}`: `503 not_configured` (secret missing),
+`400 bad_request`, `429 rate_limited` (60 req/min per IP), `502 upstream`.
+
+Caching (Cloudflare Cache API keyed by upstream URL, in-memory fallback):
+league resolution 24h · fixtures today 180s / past 6h / future 1h · live 30s ·
+standings 30m · match detail 60s · search 1h · league detail: meta/top
+scorers 1h, fixtures/standings 30m · team detail: meta/squad/stats 1h,
+fixtures/results 30m · ws-token never cached. This keeps the free GOAL API
+quota (1,000 requests/day) safe.
+
+## Environment variables / متغیرها
+
+| Name | Required | Purpose |
+|---|---|---|
+| `GOAL_API_KEY` | **yes** | GOAL API key (Worker secret only) |
+| `WEBHOOK_SECRET` | for push | Shared secret; GOAL webhook must send it as header `X-Webhook-Secret`. Unset -> webhook route `503 not_configured` |
+| `FCM_SERVICE_ACCOUNT_JSON` | for push | Firebase service-account JSON (whole file content) as a Worker secret. Unset -> webhook `503 fcm_not_configured`, nothing is sent |
+
+```bash
+npx wrangler secret put WEBHOOK_SECRET
+npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON   # paste the service-account JSON
+```
+
+Push flow: configure the GOAL API webhook (free plan: 1 webhook) to POST
+goal/kickoff/fulltime events to
+`https://golbegol-api.hsdoebc.workers.dev/v1/webhooks/goalapi` with the
+`X-Webhook-Secret` header; the Worker sends an FCM HTTP v1 message to the
+`match_<matchId>` and both `team_<teamId>` topics, which the app subscribes
+to for favorite matches/teams.
+
+## WebSocket limitation / محدودیت وب‌سوکت
+
+Free GOAL plan = **1 WebSocket connection / 25 matches at once** for the whole
+account. That cannot serve every app user, so the app defaults to polling
+(`/v1/live`, worker-cached 30s) and `POST /v1/ws-token` exists only for a
+single privileged/own-device live view. Do not build per-user WS on the free
+plan.
+پلن رایگان فقط ۱ اتصال وب‌سوکت دارد؛ اپ به‌صورت پیش‌فرض با پولینگ کار می‌کند.
+
+Persian names: league `nameFa` map + a dictionary of ~70 Iranian/European
+teams; anything unknown falls back to its English name. No fake data.
+
+Lineup assumption: if upstream lineup rows carry no `teamId`/`team`/`side`,
+the flat starting list is split first 11 = home, next 11 = away.
+Substitutes whose side cannot be identified are dropped rather than shown on
+the wrong team.
+
+## Deploy / انتشار
+
+Prerequisites: a Cloudflare account (this project deploys to the existing
+`hsdoebc.workers.dev` account) and Node.js. Wrangler is fetched via `npx`,
+nothing to install.
+
+```bash
+cd backend
+
+# 1) Log in to Cloudflare (opens a browser)
+npx wrangler login
+
+# 2) Deploy the Worker (name golbegol-api, from wrangler.toml)
+npx wrangler deploy
+
+# 3) Set the GOAL API key as a secret — paste it at the prompt.
+#    It is typed/pasted locally and sent only to Cloudflare.
+npx wrangler secret put GOAL_API_KEY
+
+# 4) Verify
+curl https://golbegol-api.hsdoebc.workers.dev/v1/health
+# -> {"ok":true,"configured":true}
+curl "https://golbegol-api.hsdoebc.workers.dev/v1/fixtures?date=2026-12-30"
+```
+
+Until step 3 is done, `/v1/health` returns `configured:false` and every data
+route returns `503 not_configured` — the app shows «سرور هنوز به منبع داده
+وصل نشده». That is the honest unconfigured state; there is no demo key.
+
+### Dashboard alternative / راه داشبورد
+
+Cloudflare dashboard → **Workers & Pages** → `golbegol-api` → **Settings** →
+**Variables and Secrets** → **Add** → type **Secret**, name `GOAL_API_KEY`,
+paste the key → **Deploy**. (Plain-text variables are visible in the
+dashboard — always choose **Secret**.)
+
+از داشبورد کلادفلر: Workers & Pages ← golbegol-api ← Settings ←
+Variables and Secrets ← Add ← نوع Secret، اسم `GOAL_API_KEY`، کلید را
+پیست کنید و Deploy بزنید. نوع Secret مهم است، نه متغیر معمولی.
+
+### Local dev / اجرای محلی
+
+```bash
+cd backend
+# .dev.vars (gitignored, never commit) with a real key — only if an adult
+# account holder provided one:
+#   GOAL_API_KEY=...
+npx wrangler dev
+```
+
+## Tests / تست‌ها
+
+```bash
+cd backend
+npm test        # node --test
+```
+
+Fixtures in `test/fixtures/`: `real-*.json` are **sanitized real samples**
+captured through the live Worker on 2026-12-30 (live Fulham v Arsenal match,
+EPL standings, search, fixtures — no key in them); the rest are doc-derived
+from the documented/OpenAPI shapes. No real API key is needed (or used) to
+run the tests; the FCM test signs a JWT with a throwaway fake key and mocks
+both Google endpoints — it never sends a real push.
+
+فیكسچرهای `real-*.json` نمونهٔ واقعیِ پاک‌سازی‌شده از ورکر زنده‌اند (بدون کلید)؛
+برای تست هیچ کلید واقعی لازم نیست و هیچ پوش واقعی ارسال نمی‌شود.

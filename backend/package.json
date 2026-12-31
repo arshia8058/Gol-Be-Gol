@@ -1,0 +1,1 @@
+{"description":"GolbeGol (گل‌به‌گل) Cloudflare Worker backend — normalized football API proxy for GOAL API","main":"src/index.js","name":"golbegol-api","private":true,"scripts":{"deploy":"npx wrangler deploy","dev":"npx wrangler dev","test":"node --test"},"type":"module","version":"0.1.0"}

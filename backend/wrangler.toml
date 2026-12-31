@@ -1,0 +1,7 @@
+# GolbeGol (گل‌به‌گل) API Worker.
+# The GOAL API key is a Worker SECRET (GOAL_API_KEY) — never put it here,
+# in the app, or in git. Set it with:  npx wrangler secret put GOAL_API_KEY
+name = "golbegol-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true

@@ -1,0 +1,52 @@
+{
+ "leagues": [],
+ "teams": [
+  {
+   "id": "cmr7foowe2kf3rx06u6eu3rhl",
+   "name": "Arsenal FC",
+   "nameFa": "آرسنال"
+  },
+  {
+   "id": "cmu3h7loy8cuyob078jtcvwl7",
+   "name": "Arsenal",
+   "nameFa": "آرسنال"
+  },
+  {
+   "id": "cmwmn4blc6t2qod08efpbhkt2",
+   "name": "Arsenal",
+   "nameFa": "آرسنال"
+  },
+  {
+   "id": "cmr7benb50y7crx06ldocml7s",
+   "name": "Arsenal FC W",
+   "nameFa": "Arsenal FC W"
+  },
+  {
+   "id": "cmri90ciees4tlb07itv8yl9p",
+   "name": "Arsenal FC",
+   "nameFa": "آرسنال"
+  }
+ ],
+ "players": [
+  {
+   "id": "cmr7m5ay85g91rx0680ahzy38",
+   "name": "Arsen Zakharyan"
+  },
+  {
+   "id": "cmr7be5cp0r7wrx06d0w73e05",
+   "name": "Arsene Kouassi"
+  },
+  {
+   "id": "cmr7bf5s3144zrx063ohahg9g",
+   "name": "Arsen Adamov"
+  },
+  {
+   "id": "cmr7uonq88mzgrx06jnnxilfg",
+   "name": "Arseniy Dmitriev"
+  },
+  {
+   "id": "cmri9188uf399lb07rn1chmqv",
+   "name": "Arsen Zalypka"
+  }
+ ]
+}
