@@ -44,6 +44,9 @@ jobs:
           fi
           printf '%s' "$KEYSTORE_BASE64" > "$RUNNER_TEMP/keystore-raw.txt"
           python3 -c "import re,base64,os; s=open(os.environ['RUNNER_TEMP']+'/keystore-raw.txt').read(); t=max(re.findall(r'[A-Za-z0-9+/=]{100,}',s),key=len); open(os.environ['RUNNER_TEMP']+'/golbegol-release.jks','wb').write(base64.b64decode(t))"
+          echo "KEYSTORE_PASSWORD=$(printf '%s' "$KEYSTORE_PASSWORD" | sed 's/^Secret:[[:space:]]*//' | tr -d '[:space:]')" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | sed 's/^Secret:[[:space:]]*//' | tr -d '[:space:]')" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$(printf '%s' "$KEY_PASSWORD" | sed 's/^Secret:[[:space:]]*//' | tr -d '[:space:]')" >> "$GITHUB_ENV"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/golbegol-release.jks" >> "$GITHUB_ENV"
 
       - name: Set up JDK 21
