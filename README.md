@@ -8,7 +8,7 @@ A Persian/English Android football app (Flutter) with live scores, league tables
 
 ```
 GOAL API  ──▶  Backend (Node.js on Cloudflare Workers, cache + quota guard)  ──▶  Flutter app
-               golbegol-api.hsdoebc.workers.dev                                 app/
+               (deployed backend URL, kept out of docs)                       app/
 ```
 
 - کلید GOAL API فقط به‌صورت Secret روی بک‌اند است (`GOAL_API_KEY`) و هرگز داخل اپ یا ریپو نیست.

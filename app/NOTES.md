@@ -1,7 +1,8 @@
 # گل‌به‌گل (Gol-Be-Gol) — app notes
 
-Flutter Android app. Backend: `https://golbegol-api.hsdoebc.workers.dev`
-(Cloudflare Worker proxy; the GOAL API key never ships in the app).
+Flutter Android app. Backend: a Cloudflare Worker proxy (deployed URL kept
+out of docs; set your own Worker URL as `apiBase` in `lib/data/api.dart`).
+The GOAL API key never ships in the app.
 Version `1.0.0+1`, applicationId `io.github.arshia8058.gol_be_gol`, minSdk 26.
 
 ## Architecture

@@ -2,7 +2,9 @@
 
 Cloudflare Worker (`golbegol-api`) that proxies [GOAL API](https://goal-api.com/documentation)
 and returns a normalized JSON shape for the GolbeGol Android app. Plain
-JavaScript, no dependencies. App base URL: `https://golbegol-api.hsdoebc.workers.dev`
+JavaScript, no dependencies. App base URL: your deployed Worker URL
+(e.g. `https://your-backend.example.workers.dev`); set it as `apiBase` in
+`app/lib/data/api.dart`. The production URL is kept out of these docs.
 
 ورکر کلادفلر که دادهٔ GOAL API را می‌گیرد و به شکل نرمال‌شده به اپ گل‌به‌گل
 می‌دهد. جاوااسکریپت ساده، بدون هیچ وابستگی.
@@ -72,7 +74,7 @@ npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON   # paste the service-account J
 
 Push flow: configure the GOAL API webhook (free plan: 1 webhook) to POST
 goal/kickoff/fulltime events to
-`https://golbegol-api.hsdoebc.workers.dev/v1/webhooks/goalapi` with the
+`https://your-backend.example.workers.dev/v1/webhooks/goalapi` with the
 `X-Webhook-Secret` header; the Worker sends an FCM HTTP v1 message to the
 `match_<matchId>` and both `team_<teamId>` topics, which the app subscribes
 to for favorite matches/teams.
@@ -96,8 +98,7 @@ the wrong team.
 
 ## Deploy / انتشار
 
-Prerequisites: a Cloudflare account (this project deploys to the existing
-`hsdoebc.workers.dev` account) and Node.js. Wrangler is fetched via `npx`,
+Prerequisites: your own Cloudflare account and Node.js. Wrangler is fetched via `npx`,
 nothing to install.
 
 ```bash
@@ -114,9 +115,9 @@ npx wrangler deploy
 npx wrangler secret put GOAL_API_KEY
 
 # 4) Verify
-curl https://golbegol-api.hsdoebc.workers.dev/v1/health
+curl https://your-backend.example.workers.dev/v1/health
 # -> {"ok":true,"configured":true}
-curl "https://golbegol-api.hsdoebc.workers.dev/v1/fixtures?date=2026-12-30"
+curl "https://your-backend.example.workers.dev/v1/fixtures?date=2026-12-30"
 ```
 
 Until step 3 is done, `/v1/health` returns `configured:false` and every data
