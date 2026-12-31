@@ -1,0 +1,93 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Binary assets are not committed (text-only repo): fetch the OFL
+      # Vazirmatn fonts and the Gradle wrapper jar at build time.
+      - name: Fetch fonts and Gradle wrapper
+        run: |
+          mkdir -p app/assets/fonts
+          for w in Regular Medium Bold; do
+            curl -fL "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-${w}.ttf" \
+              -o "app/assets/fonts/Vazirmatn-${w}.ttf"
+          done
+          if [ ! -f app/android/gradle/wrapper/gradle-wrapper.jar ]; then
+            curl -fL "https://raw.githubusercontent.com/gradle/gradle/v9.5.0/gradle/wrapper/gradle-wrapper.jar" \
+              -o app/android/gradle/wrapper/gradle-wrapper.jar
+          fi
+          ls -la app/assets/fonts app/android/gradle/wrapper
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          node --version
+          npm test --if-present || node --test
+
+      - name: Flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: Flutter analyze
+        working-directory: app
+        run: flutter analyze
+
+      - name: Flutter test
+        working-directory: app
+        run: flutter test
+
+      - name: Build APK (release, debug-signed)
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: |
+          VERSION=$(grep '^version:' app/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          cp app/build/app/outputs/flutter-apk/app-release.apk "gol-be-gol-${VERSION}.apk"
+          sha256sum "gol-be-gol-${VERSION}.apk" > "gol-be-gol-${VERSION}.apk.sha256"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gol-be-gol-apk
+          path: |
+            gol-be-gol-*.apk
+            gol-be-gol-*.apk.sha256
+
+      - name: Publish prerelease
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/main')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}-test
+          name: Gol-Be-Gol v${{ env.VERSION }} (test)
+          prerelease: true
+          body: |
+            نسخه آزمایشی گل‌به‌گل — APK ریلیز با امضای دیباگ (برای تست روی گوشی، نه انتشار فروشگاهی).
+            Test build of Gol-Be-Gol — release APK, debug-signed (for device testing, not store release).
+          files: |
+            gol-be-gol-*.apk
+            gol-be-gol-*.apk.sha256
