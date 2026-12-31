@@ -1,0 +1,220 @@
+{
+ "team": {
+  "id": "cmr7be2nw0qkzrx0627b8gdxg",
+  "name": "Persepolis",
+  "nameFa": "پرسپولیس",
+  "country": "Iran",
+  "founded": "1963",
+  "venue": "Azadi Stadium",
+  "venueCity": "Teheran",
+  "venueCapacity": 100000,
+  "logo": "https://media.goal-api.com/badges/367_persepolis.jpg"
+ },
+ "players": [
+  {
+   "id": "cmtyvhl9o2ux3pf07dgwyzz03",
+   "name": "R. Jabbari",
+   "position": null,
+   "number": 0,
+   "age": null,
+   "nationality": null
+  },
+  {
+   "id": "cmxvitsczqsqom4079l9vda8r",
+   "name": "A. Ghazvineh",
+   "position": null,
+   "number": 0,
+   "age": null,
+   "nationality": null
+  },
+  {
+   "id": "cmy43gvhl3vodoo07q5j8hqun",
+   "name": "M. Mirshafieian",
+   "position": null,
+   "number": 0,
+   "age": null,
+   "nationality": null
+  }
+ ],
+ "fixtures": [
+  {
+   "id": "cmxtq0h1iv6g8mw07icgz8u1a",
+   "leagueId": "cmr77dwp200mrrx06bg1xzttm",
+   "leagueName": "Persian Gulf Pro League",
+   "leagueNameFa": "لیگ برتر خلیج فارس",
+   "country": "Iran",
+   "home": {
+    "id": "cmr7be2nw0qkzrx0627b8gdxg",
+    "name": "Persepolis",
+    "nameFa": "پرسپولیس",
+    "logo": "https://media.goal-api.com/badges/367_persepolis.jpg"
+   },
+   "away": {
+    "id": "cmrikzrdmfkfgs107tfgumzmo",
+    "name": "Shams Azar Qazvin",
+    "nameFa": "شمس آذر قزوین",
+    "logo": "https://media.goal-api.com/badges/18817_shams-azar-qazvin.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-13T13:00:00.000Z",
+   "venue": "Azadi Stadium",
+   "referee": null,
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/195_persian-gulf-pro-league.png"
+  },
+  {
+   "id": "cmxtq0xp5v8e3mw07wjsdan2l",
+   "leagueId": "cmr77dwp200mrrx06bg1xzttm",
+   "leagueName": "Persian Gulf Pro League",
+   "leagueNameFa": "لیگ برتر خلیج فارس",
+   "country": "Iran",
+   "home": {
+    "id": "cmrikzrdcfkf8s107u6ihx5na",
+    "name": "Esteghlal Khuzestan",
+    "nameFa": "استقلال خوزستان",
+    "logo": "https://media.goal-api.com/badges/4743_esteghlal-khuzestan.jpg"
+   },
+   "away": {
+    "id": "cmr7be2nw0qkzrx0627b8gdxg",
+    "name": "Persepolis",
+    "nameFa": "پرسپولیس",
+    "logo": "https://media.goal-api.com/badges/367_persepolis.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-18T13:30:00.000Z",
+   "venue": "Ghadir Stadium",
+   "referee": null,
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/195_persian-gulf-pro-league.png"
+  },
+  {
+   "id": "cmxtq141bv92vmw07aithmmhd",
+   "leagueId": "cmr77dwp200mrrx06bg1xzttm",
+   "leagueName": "Persian Gulf Pro League",
+   "leagueNameFa": "لیگ برتر خلیج فارس",
+   "country": "Iran",
+   "home": {
+    "id": "cmr7be2nw0qkzrx0627b8gdxg",
+    "name": "Persepolis",
+    "nameFa": "پرسپولیس",
+    "logo": "https://media.goal-api.com/badges/367_persepolis.jpg"
+   },
+   "away": {
+    "id": "cmr7be2r30qlwrx06mtd0lbyk",
+    "name": "Tractor",
+    "nameFa": "تراکتور",
+    "logo": "https://media.goal-api.com/badges/414_tractor.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-23T13:15:00.000Z",
+   "venue": "Azadi Stadium",
+   "referee": null,
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/195_persian-gulf-pro-league.png"
+  }
+ ],
+ "results": [
+  {
+   "id": "cmwbfc70ttid3s107f09v5kkx",
+   "leagueId": "cmr77dwp200mrrx06bg1xzttm",
+   "leagueName": "Persian Gulf Pro League",
+   "leagueNameFa": "لیگ برتر خلیج فارس",
+   "country": "Iran",
+   "home": {
+    "id": "cmr7be2nw0qkzrx0627b8gdxg",
+    "name": "Persepolis",
+    "nameFa": "پرسپولیس",
+    "logo": "https://media.goal-api.com/badges/367_persepolis.jpg"
+   },
+   "away": {
+    "id": "cmrikzrdpfkfis107muri3pgw",
+    "name": "Chadormalu SC",
+    "nameFa": "چادرملو اردکان",
+    "logo": "https://media.goal-api.com/badges/27914_chadormalu-sc.jpg"
+   },
+   "homeScore": 1,
+   "awayScore": 0,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-25T12:45:00.000Z",
+   "venue": "Azadi Stadium",
+   "referee": null,
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/195_persian-gulf-pro-league.png"
+  },
+  {
+   "id": "cmwbfbw2rtetms107ncxij20u",
+   "leagueId": "cmr77dwp200mrrx06bg1xzttm",
+   "leagueName": "Persian Gulf Pro League",
+   "leagueNameFa": "لیگ برتر خلیج فارس",
+   "country": "Iran",
+   "home": {
+    "id": "cmsvatzz0b3nipg07ckv0pe38",
+    "name": "Gol Gohar",
+    "nameFa": "گل‌گهر سیرجان",
+    "logo": "https://media.goal-api.com/badges/4735_gol-gohar.jpg"
+   },
+   "away": {
+    "id": "cmr7be2nw0qkzrx0627b8gdxg",
+    "name": "Persepolis",
+    "nameFa": "پرسپولیس",
+    "logo": "https://media.goal-api.com/badges/367_persepolis.jpg"
+   },
+   "homeScore": 0,
+   "awayScore": 1,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-19T12:45:00.000Z",
+   "venue": "Gol Gohar Sport Complex",
+   "referee": null,
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/195_persian-gulf-pro-league.png"
+  },
+  {
+   "id": "cmwbfaqoit1nis107q43l2ms0",
+   "leagueId": "cmr77dwp200mrrx06bg1xzttm",
+   "leagueName": "Persian Gulf Pro League",
+   "leagueNameFa": "لیگ برتر خلیج فارس",
+   "country": "Iran",
+   "home": {
+    "id": "cmr7be2nw0qkzrx0627b8gdxg",
+    "name": "Persepolis",
+    "nameFa": "پرسپولیس",
+    "logo": "https://media.goal-api.com/badges/367_persepolis.jpg"
+   },
+   "away": {
+    "id": "cmr7be2rz0qm5rx06lfc5nodw",
+    "name": "Sepahan",
+    "nameFa": "سپاهان",
+    "logo": "https://media.goal-api.com/badges/373_sepahan.jpg"
+   },
+   "homeScore": 3,
+   "awayScore": 1,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-04T12:45:00.000Z",
+   "venue": "Azadi Stadium",
+   "referee": null,
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/195_persian-gulf-pro-league.png"
+  }
+ ],
+ "stats": {
+  "played": 301,
+  "won": 169,
+  "drawn": 80,
+  "lost": 52,
+  "gf": 457,
+  "ga": 240,
+  "points": 587
+ }
+}

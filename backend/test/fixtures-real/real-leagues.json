@@ -1,0 +1,25 @@
+{
+ "leagues": [
+  {
+   "id": "cmr77dwp200mrrx06bg1xzttm",
+   "key": "iran",
+   "name": "Persian Gulf Pro League",
+   "nameFa": "لیگ برتر خلیج فارس",
+   "country": "Iran"
+  },
+  {
+   "id": "cmr77dvkr005nrx06lp7rvp49",
+   "key": "epl",
+   "name": "Premier League",
+   "nameFa": "لیگ برتر انگلیس",
+   "country": "England"
+  },
+  {
+   "id": "cmr77dvnt006nrx063v3w622e",
+   "key": "laliga",
+   "name": "La Liga",
+   "nameFa": "لالیگا اسپانیا",
+   "country": "Spain"
+  }
+ ]
+}

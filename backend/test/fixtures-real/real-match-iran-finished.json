@@ -1,0 +1,361 @@
+{
+ "match": {
+  "id": "cmwbf9bopsm77s107patj6psq",
+  "leagueId": "cmr77dwp200mrrx06bg1xzttm",
+  "leagueName": "Persian Gulf Pro League",
+  "leagueNameFa": "لیگ برتر خلیج فارس",
+  "country": "Iran",
+  "home": {
+   "id": "cmrikzp2ofjlks107qgjglhyo",
+   "name": "Mes Shahr-e Babak",
+   "nameFa": "Mes Shahr-e Babak",
+   "logo": "https://media.goal-api.com/badges/18796_mes-shahr-e-babak.jpg"
+  },
+  "away": {
+   "id": "cmr7be2r30qlwrx06mtd0lbyk",
+   "name": "Tractor",
+   "nameFa": "تراکتور",
+   "logo": "https://media.goal-api.com/badges/414_tractor.jpg"
+  },
+  "homeScore": 0,
+  "awayScore": 1,
+  "status": "finished",
+  "minute": null,
+  "period": "FINISHED",
+  "kickoffUtc": "2026-12-29T12:45:00.000Z",
+  "venue": null,
+  "referee": null,
+  "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/195_persian-gulf-pro-league.png"
+ },
+ "events": [
+  {
+   "minute": "25",
+   "type": "goal",
+   "side": "away",
+   "title": "M. Hashemnejad",
+   "detail": "گل · پاس گل: T. Strkalj · 0 - 1"
+  },
+  {
+   "minute": "38",
+   "type": "card",
+   "side": "away",
+   "title": "T. Strkalj",
+   "detail": "کارت زرد"
+  },
+  {
+   "minute": "42",
+   "type": "card",
+   "side": "away",
+   "title": "M. Daneshgar",
+   "detail": "کارت زرد"
+  },
+  {
+   "minute": "57",
+   "type": "sub",
+   "side": "unknown",
+   "title": "F. Faraji",
+   "detail": "به جای A. Khorrami"
+  },
+  {
+   "minute": "64",
+   "type": "sub",
+   "side": "unknown",
+   "title": "H. Eftekhari",
+   "detail": "به جای M. Raoufimanesh"
+  },
+  {
+   "minute": "72",
+   "type": "sub",
+   "side": "unknown",
+   "title": "M. Vahabzadeh",
+   "detail": "به جای M. Hasheminasab"
+  },
+  {
+   "minute": "81",
+   "type": "sub",
+   "side": "unknown",
+   "title": "S. Moghanlou",
+   "detail": "به جای T. Strkalj"
+  },
+  {
+   "minute": "84",
+   "type": "sub",
+   "side": "unknown",
+   "title": "O. Nafez",
+   "detail": "به جای A. Karbalaei"
+  }
+ ],
+ "lineups": {
+  "homeFormation": null,
+  "awayFormation": null,
+  "home": [
+   {
+    "id": "cmtfagfyj1rkxo807l90izfux",
+    "name": "M. Ghavidel",
+    "number": 1,
+    "position": "Goalkeepers",
+    "ordinal": 0
+   },
+   {
+    "id": "cmrikztg7fl6ps107fx4bbvp5",
+    "name": "F. Gerami",
+    "number": 4,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be84c0s32rx06p0pbb4jh",
+    "name": "A. Enayatzadeh",
+    "number": 5,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfyt1rl3o8078cba34j4",
+    "name": "M. Raoufimanesh",
+    "number": 6,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfz11rl7o8078f69i1id",
+    "name": "M. Tajik",
+    "number": 8,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagg0h1rlxo8070iimfuu9",
+    "name": "A. Valizadeh",
+    "number": 10,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfz91rldo807eqgqjtwt",
+    "name": "A. Karbalaei",
+    "number": 17,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmrikzslufkrvs107sb05wq5t",
+    "name": "M. Azhir",
+    "number": 21,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmrikzthyfl7fs107m2neak8d",
+    "name": "S. Jafari",
+    "number": 40,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmrikzt7kfl2bs1072jc2fvmr",
+    "name": "M. Sefid",
+    "number": 77,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfzp1rlno8070aia4ktw",
+    "name": "M. Hasheminasab",
+    "number": 88,
+    "position": "Forwards",
+    "ordinal": 0
+   }
+  ],
+  "away": [
+   {
+    "id": "cmrikztc2fl4hs1073d8kdeja",
+    "name": "P. Jafari",
+    "number": 81,
+    "position": "Goalkeepers",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8fj0s8erx06w848ext3",
+    "name": "M. Shiri",
+    "number": 2,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8hl0s9grx06n2lj0tvb",
+    "name": "S. Khalilzadeh",
+    "number": 3,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8ex0s82rx06yibnioao",
+    "name": "O. Khamrobekov",
+    "number": 5,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8i90s9srx064by8wntk",
+    "name": "M. Hosseini",
+    "number": 6,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8ge0s8yrx06aa3ef1gx",
+    "name": "D. Esmaeilifar",
+    "number": 11,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8hl0s9frx06rgha6ezq",
+    "name": "T. Strkalj",
+    "number": 19,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8fw0s8mrx06d7sjjf9v",
+    "name": "M. Hashemnejad",
+    "number": 20,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8gp0s94rx06hknt1m7p",
+    "name": "A. Khorrami",
+    "number": 27,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7bec0b0u4erx06eeax4nh9",
+    "name": "M. Daneshgar",
+    "number": 58,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8g40s8srx06klp6gf7j",
+    "name": "A. Hosseinzadeh",
+    "number": 99,
+    "position": "Forwards",
+    "ordinal": 0
+   }
+  ],
+  "homeSubs": [
+   {
+    "id": "cmtfagfyq1rl1o807jd03mmop",
+    "name": "M. Naderpour",
+    "number": 13,
+    "position": "Goalkeepers",
+    "ordinal": 0
+   },
+   {
+    "id": "cmrikzt8sfl2zs107khpugpjo",
+    "name": "M. Mohammadi",
+    "number": 3,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagg1j1rm9o807wrtzypyh",
+    "name": "M. J. Pouravaz",
+    "number": 7,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtyvhf8n16p5pf07qs9zluci",
+    "name": "A. Rahimi",
+    "number": 22,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfzj1rljo807wpcvwdjk",
+    "name": "H. Eftekhari",
+    "number": 23,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfz71rlbo807am7pyif6",
+    "name": "M. Vahabzadeh",
+    "number": 37,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfzx1rlro807vayptyrc",
+    "name": "G. Pouria",
+    "number": 71,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagg0h1rlwo807orur40mq",
+    "name": "O. Nafez",
+    "number": 79,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfzd1rlfo8074y84csyi",
+    "name": "M. Abdollahi",
+    "number": 89,
+    "position": "Forwards",
+    "ordinal": 0
+   }
+  ],
+  "awaySubs": [
+   {
+    "id": "cmtyvhhvy1wrbpf07abdgay76",
+    "name": "A. Samarivafa",
+    "number": 21,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmw7b9jt85haunp07qqe7u80b",
+    "name": "S. Khademi",
+    "number": 28,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be8gk0s92rx065e7cay9s",
+    "name": "F. Faraji",
+    "number": 33,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7bf9b915l1rx06yvqrm8u7",
+    "name": "S. Moghanlou",
+    "number": 70,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfxq1rkfo807x1gtsb3d",
+    "name": "M. Fazeli",
+    "number": 71,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfagfav1ra3o807x3vxouyk",
+    "name": "K. Namari",
+    "number": 77,
+    "position": "Forwards",
+    "ordinal": 0
+   }
+  ]
+ },
+ "stats": [],
+ "h2h": []
+}

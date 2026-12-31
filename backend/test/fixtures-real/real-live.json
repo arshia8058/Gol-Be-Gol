@@ -1,0 +1,32 @@
+{
+ "matches": [
+  {
+   "id": "cmu75jt3s4cmkkm08imb5cgg2",
+   "leagueId": "cmr77dvgx000frx0621wwabup",
+   "leagueName": "A-League Men",
+   "leagueNameFa": "A-League Men",
+   "country": "Australia",
+   "home": {
+    "id": "cmr79kq8h0muzrx06wb5qbftq",
+    "name": "Central Coast Mariners",
+    "nameFa": "Central Coast Mariners",
+    "logo": "https://media.goal-api.com/badges/1050_central-coast-mariners.jpg"
+   },
+   "away": {
+    "id": "cmr79kq8e0muxrx065iu7fej5",
+    "name": "Melbourne City FC",
+    "nameFa": "Melbourne City FC",
+    "logo": "https://media.goal-api.com/badges/401_melbourne-city-fc.jpg"
+   },
+   "homeScore": 1,
+   "awayScore": 3,
+   "status": "live",
+   "minute": "66",
+   "period": "SECOND_HALF",
+   "kickoffUtc": "2026-12-31T08:00:00.000Z",
+   "venue": null,
+   "referee": "Eric Saba, Australia",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/49_a-league-men.png"
+  }
+ ]
+}

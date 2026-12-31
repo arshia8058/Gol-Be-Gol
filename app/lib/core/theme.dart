@@ -1,34 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Gol-Be-Gol visual identity: near-black surfaces, one grass green, white
-/// text. Flat colors, generous rounding, no gradients or glow.
+/// Gol-Be-Gol v2 visual identity: "Premium Dark" — deep black surfaces with
+/// one neon green accent, generous rounding, soft borders. The light theme
+/// keeps the same identity on white. Original design, flat colors.
 abstract final class GColors {
-  static const green = Color(0xFF16A34A);
-  static const greenDark = Color(0xFF15803D);
-  static const greenSoftDark = Color(0xFF12271A);
-  static const greenSoftLight = Color(0xFFE3F2E7);
-  static const liveRed = Color(0xFFDC2626);
-  static const amber = Color(0xFFD97706);
+  /// Neon green accent (dark theme primary / highlights).
+  static const neon = Color(0xFF00E65C);
+  static const neonSoft = Color(0xFF39FF88);
 
-  static const darkBg = Color(0xFF0B0F0C);
-  static const darkSurface = Color(0xFF151A16);
-  static const darkSurface2 = Color(0xFF1D241E);
-  static const darkBorder = Color(0xFF283028);
-  static const darkMuted = Color(0xFF9DB3A4);
+  /// Deeper green for light surfaces (contrast on white).
+  static const green = Color(0xFF00A651);
+  static const greenDark = Color(0xFF007A3D);
+  static const greenSoftDark = Color(0xFF0A2E1A);
+  static const greenSoftLight = Color(0xFFDFF7E8);
+  static const liveRed = Color(0xFFFF3B47);
+  static const amber = Color(0xFFF5A623);
+  static const gold = Color(0xFFFFC531);
 
-  static const lightBg = Color(0xFFF4F7F4);
+  static const darkBg = Color(0xFF050807);
+  static const darkSurface = Color(0xFF0D120F);
+  static const darkSurface2 = Color(0xFF161D18);
+  static const darkBorder = Color(0xFF223028);
+  static const darkMuted = Color(0xFF93A89A);
+
+  static const lightBg = Color(0xFFF2F7F3);
   static const lightSurface = Color(0xFFFFFFFF);
-  static const lightSurface2 = Color(0xFFEDF2ED);
-  static const lightBorder = Color(0xFFDCE5DC);
-  static const lightMuted = Color(0xFF5B6B5E);
+  static const lightSurface2 = Color(0xFFE8F1EA);
+  static const lightBorder = Color(0xFFD5E3D8);
+  static const lightMuted = Color(0xFF54655A);
 }
 
 ThemeData golTheme({required bool dark}) {
   final scheme = dark
       ? const ColorScheme.dark(
-          primary: GColors.green,
-          onPrimary: Colors.white,
-          secondary: GColors.green,
+          primary: GColors.neon,
+          onPrimary: Color(0xFF02150A),
+          secondary: GColors.neon,
+          onSecondary: Color(0xFF02150A),
           surface: GColors.darkSurface,
           onSurface: Colors.white,
           error: GColors.liveRed,
@@ -36,14 +44,15 @@ ThemeData golTheme({required bool dark}) {
       : const ColorScheme.light(
           primary: GColors.greenDark,
           onPrimary: Colors.white,
-          secondary: GColors.greenDark,
+          secondary: GColors.green,
           surface: GColors.lightSurface,
-          onSurface: Color(0xFF10160F),
+          onSurface: Color(0xFF0B140E),
           error: GColors.liveRed,
         );
   final bg = dark ? GColors.darkBg : GColors.lightBg;
   final border = dark ? GColors.darkBorder : GColors.lightBorder;
   final muted = dark ? GColors.darkMuted : GColors.lightMuted;
+  final accent = dark ? GColors.neon : GColors.greenDark;
 
   return ThemeData(
     useMaterial3: true,
@@ -70,39 +79,70 @@ ThemeData golTheme({required bool dark}) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: border),
       ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: dark ? GColors.darkSurface2 : GColors.lightSurface2,
-      selectedColor: GColors.green,
+      selectedColor: accent,
       labelStyle: TextStyle(fontFamily: 'Vazirmatn', color: scheme.onSurface),
-      secondaryLabelStyle: const TextStyle(
+      secondaryLabelStyle: TextStyle(
         fontFamily: 'Vazirmatn',
-        color: Colors.white,
+        color: dark ? const Color(0xFF02150A) : Colors.white,
+        fontWeight: FontWeight.w700,
       ),
       side: BorderSide(color: border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       showCheckmark: false,
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: scheme.surface,
+      backgroundColor: dark ? const Color(0xFF090D0A) : scheme.surface,
       indicatorColor: dark ? GColors.greenSoftDark : GColors.greenSoftLight,
       elevation: 0,
-      labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
           fontFamily: 'Vazirmatn',
-          fontSize: 12,
-          color: scheme.onSurface,
+          fontSize: 11.5,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w500,
+          color: states.contains(WidgetState.selected) ? accent : muted,
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
-          color: states.contains(WidgetState.selected)
-              ? (dark ? const Color(0xFF4ADE80) : GColors.greenDark)
-              : muted,
+          color: states.contains(WidgetState.selected) ? accent : muted,
         ),
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: accent,
+      unselectedLabelColor: muted,
+      indicatorColor: accent,
+      indicatorSize: TabBarIndicatorSize.label,
+      dividerColor: border,
+      labelStyle: const TextStyle(
+        fontFamily: 'Vazirmatn',
+        fontWeight: FontWeight.w700,
+        fontSize: 13.5,
+      ),
+      unselectedLabelStyle: const TextStyle(
+        fontFamily: 'Vazirmatn',
+        fontWeight: FontWeight.w500,
+        fontSize: 13.5,
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: dark ? const Color(0xFF02150A) : Colors.white,
+        textStyle: const TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontWeight: FontWeight.w700,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -110,23 +150,23 @@ ThemeData golTheme({required bool dark}) {
       fillColor: dark ? GColors.darkSurface2 : GColors.lightSurface2,
       hintStyle: TextStyle(fontFamily: 'Vazirmatn', color: muted),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide(color: border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide(color: border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: GColors.green, width: 1.6),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: accent, width: 1.6),
       ),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? GColors.green
+            ? accent
             : (dark ? GColors.darkSurface2 : GColors.lightBorder),
       ),
     ),
@@ -141,6 +181,21 @@ ThemeData golTheme({required bool dark}) {
       ),
     ),
     dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: dark ? GColors.darkSurface2 : const Color(0xFF12271A),
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Vazirmatn',
+        color: Colors.white,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      behavior: SnackBarBehavior.floating,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+    ),
     textTheme: TextTheme(
       bodyMedium: TextStyle(
         fontFamily: 'Vazirmatn',
@@ -172,5 +227,11 @@ extension GolThemeX on BuildContext {
   Color get surface2 => isDark ? GColors.darkSurface2 : GColors.lightSurface2;
   Color get greenSoft =>
       isDark ? GColors.greenSoftDark : GColors.greenSoftLight;
-  Color get accentText => isDark ? const Color(0xFF4ADE80) : GColors.greenDark;
+
+  /// Accent readable as text/icon on the current background.
+  Color get accentText => isDark ? GColors.neon : GColors.greenDark;
+
+  /// Filled accent surface (buttons, selected chips).
+  Color get accentFill => isDark ? GColors.neon : GColors.green;
+  Color get onAccentFill => isDark ? const Color(0xFF02150A) : Colors.white;
 }

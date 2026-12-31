@@ -2,16 +2,20 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/search_smart.dart';
 import '../core/theme.dart';
 import '../data/api.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'league_page.dart';
+import 'player_page.dart';
 import 'team_page.dart';
 import 'widgets.dart';
 
-/// Search teams / players / leagues with debounce. Players open an info
-/// sheet built only from search data (no invented detail page).
+/// Smart search: Persian/Arabic + English normalization, fa<->en alias
+/// translation (آرسنال -> Arsenal), typo-tolerant fuzzy re-ranking,
+/// autocomplete from recent searches + aliases + cached results, recent
+/// searches and cached results for offline/instant repeats.
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
   @override
@@ -24,6 +28,7 @@ class _SearchPageState extends State<SearchPage> {
   SearchResults? _results;
   bool _loading = false;
   bool _error = false;
+  bool _fromCache = false;
   String _query = '';
 
   @override
@@ -36,9 +41,9 @@ class _SearchPageState extends State<SearchPage> {
   void _onChanged(String value) {
     _debounce?.cancel();
     final q = value.trim();
+    setState(() => _query = q);
     if (q.length < 2) {
       setState(() {
-        _query = q;
         _results = null;
         _loading = false;
         _error = false;
@@ -48,114 +53,63 @@ class _SearchPageState extends State<SearchPage> {
     _debounce = Timer(const Duration(milliseconds: 450), () => _search(q));
   }
 
+  SearchResults _rank(SearchResults results, String query) {
+    final resolved = resolveSearchQuery(query);
+    return SearchResults(
+      teams: rankByRelevance(
+        dedupeByName(results.teams, (t) => t.name),
+        resolved,
+        (t) => [t.name, t.nameFa ?? ''],
+      ),
+      leagues: rankByRelevance(
+        dedupeByName(results.leagues, (l) => l.name),
+        resolved,
+        (l) => [l.name, l.nameFa ?? ''],
+      ),
+      players: rankByRelevance(
+        dedupeByName(results.players, (p) => p.name),
+        resolved,
+        (p) => [p.name, p.nameFa ?? ''],
+      ),
+    );
+  }
+
   Future<void> _search(String q) async {
+    final app = context.app;
+    final cacheKey = normalizeSearch(q);
+    final cached = app.cachedSearch(cacheKey);
     setState(() {
       _query = q;
-      _loading = true;
+      _loading = cached == null;
       _error = false;
+      _fromCache = cached != null;
+      if (cached != null) _results = _rank(cached, q);
     });
     try {
-      final results = await api.search(q);
+      final results = await api.search(resolveSearchQuery(q));
       if (!mounted || _query != q) return;
+      final ranked = _rank(results, q);
       setState(() {
-        _results = results;
+        _results = ranked;
         _loading = false;
+        _fromCache = false;
       });
+      unawaited(app.cacheSearch(cacheKey, results));
+      if (!ranked.isEmpty) unawaited(app.addRecentSearch(q));
     } catch (_) {
       if (!mounted || _query != q) return;
       setState(() {
         _loading = false;
-        _error = true;
+        _error = _results == null;
       });
     }
   }
 
-  void _playerSheet(PlayerRef player) {
-    final app = context.app;
-    final s = app.s;
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: context.greenSoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.person_rounded,
-                    size: 28,
-                    color: context.accentText,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        player.name,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        s.playerInfo,
-                        style: TextStyle(color: context.muted, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            if (player.teamName != null)
-              _infoRow(context, s.team, player.teamName!),
-            if (player.position != null)
-              _infoRow(context, s.position, player.position!),
-            if (player.nationality != null)
-              _infoRow(context, s.nationality, player.nationality!),
-            const SizedBox(height: 10),
-            Text(
-              s.playerInfoHint,
-              style: TextStyle(fontSize: 12.5, color: context.muted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _infoRow(BuildContext context, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 110,
-            child: Text(label, style: TextStyle(color: context.muted)),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _submitSuggestion(String value) {
+    _controller.text = value;
+    _controller.selection = TextSelection.collapsed(offset: value.length);
+    _onChanged(value);
+    if (value.trim().length >= 2) _search(value.trim());
   }
 
   @override
@@ -210,23 +164,38 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     final results = _results;
-    if (results == null) {
-      return EmptyState(
-        icon: Icons.search_rounded,
-        title: s.search,
-        hint: s.searchStart,
-      );
-    }
+    if (results == null) return _suggestions(context);
     if (results.isEmpty) {
-      return EmptyState(
-        icon: Icons.search_off_rounded,
-        title: s.searchEmpty,
-        hint: s.searchStart,
+      return Column(
+        children: [
+          Expanded(
+            child: EmptyState(
+              icon: Icons.search_off_rounded,
+              title: s.searchEmpty,
+              hint: s.searchStart,
+            ),
+          ),
+          _suggestionChips(context),
+        ],
       );
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
+        if (_fromCache)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Icon(Icons.cloud_off_rounded, size: 15, color: context.muted),
+                const SizedBox(width: 6),
+                Text(
+                  s.cachedResults,
+                  style: TextStyle(fontSize: 11.5, color: context.muted),
+                ),
+              ],
+            ),
+          ),
         if (results.teams.isNotEmpty) ...[
           SectionTitle(title: s.teams),
           Card(
@@ -262,6 +231,43 @@ class _SearchPageState extends State<SearchPage> {
                     ),
                   ),
                   if (i != results.teams.length - 1)
+                    const Divider(indent: 16, endIndent: 16),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (results.players.isNotEmpty) ...[
+          SectionTitle(title: s.players),
+          Card(
+            child: Column(
+              children: [
+                for (var i = 0; i < results.players.length; i++) ...[
+                  ListTile(
+                    leading: PlayerAvatar(
+                      name: results.players[i].display(app.fa),
+                      image: results.players[i].image,
+                    ),
+                    title: Text(
+                      results.players[i].display(app.fa),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      [
+                        ?results.players[i].teamDisplay(app.fa),
+                        ?results.players[i].position,
+                      ].join(' · '),
+                    ),
+                    trailing: results.players[i].rating == null
+                        ? null
+                        : RatingBadge(rating: results.players[i].rating!),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PlayerPage(player: results.players[i]),
+                      ),
+                    ),
+                  ),
+                  if (i != results.players.length - 1)
                     const Divider(indent: 16, endIndent: 16),
                 ],
               ],
@@ -318,42 +324,101 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
         ],
-        if (results.players.isNotEmpty) ...[
-          SectionTitle(title: s.players),
+      ],
+    );
+  }
+
+  Widget _suggestions(BuildContext context) {
+    final app = context.app;
+    final s = app.s;
+    final suggestions = searchSuggestions(
+      _query,
+      recent: app.recentSearches,
+      cachedNames: app.cachedSearchNames(),
+      fa: app.fa,
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+      children: [
+        if (app.recentSearches.isNotEmpty && _query.isEmpty) ...[
+          SectionTitle(
+            title: s.recentSearches,
+            trailing: TextButton(
+              onPressed: app.clearRecentSearches,
+              child: Text(s.clearAll),
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final recent in app.recentSearches)
+                ActionChip(
+                  avatar: const Icon(Icons.history_rounded, size: 16),
+                  label: Text(recent),
+                  onPressed: () => _submitSuggestion(recent),
+                ),
+            ],
+          ),
+        ],
+        if (suggestions.isNotEmpty) ...[
+          SectionTitle(title: s.suggestions),
           Card(
             child: Column(
               children: [
-                for (var i = 0; i < results.players.length; i++) ...[
+                for (var i = 0; i < suggestions.length; i++) ...[
                   ListTile(
-                    leading: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: context.greenSoft,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.person_outline_rounded,
-                        color: context.accentText,
-                      ),
+                    dense: true,
+                    leading: Icon(
+                      Icons.trending_up_rounded,
+                      size: 19,
+                      color: context.accentText,
                     ),
-                    title: Text(
-                      results.players[i].name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: results.players[i].teamName == null
-                        ? null
-                        : Text(results.players[i].teamName!),
-                    onTap: () => _playerSheet(results.players[i]),
+                    title: Text(suggestions[i]),
+                    onTap: () => _submitSuggestion(suggestions[i]),
                   ),
-                  if (i != results.players.length - 1)
+                  if (i != suggestions.length - 1)
                     const Divider(indent: 16, endIndent: 16),
                 ],
               ],
             ),
           ),
-        ],
+        ] else
+          Padding(
+            padding: const EdgeInsets.only(top: 60),
+            child: EmptyState(
+              icon: Icons.search_rounded,
+              title: s.search,
+              hint: s.searchStart,
+            ),
+          ),
       ],
+    );
+  }
+
+  Widget _suggestionChips(BuildContext context) {
+    final app = context.app;
+    final suggestions = searchSuggestions(
+      _query,
+      recent: app.recentSearches,
+      cachedNames: app.cachedSearchNames(),
+      fa: app.fa,
+      limit: 5,
+    );
+    if (suggestions.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final suggestion in suggestions)
+            ActionChip(
+              label: Text(suggestion),
+              onPressed: () => _submitSuggestion(suggestion),
+            ),
+        ],
+      ),
     );
   }
 }

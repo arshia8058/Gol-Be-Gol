@@ -8,7 +8,9 @@ import '../data/api.dart';
 import '../data/fcm.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import 'compare_page.dart';
 import 'match_page.dart';
+import 'player_page.dart';
 import 'widgets.dart';
 
 /// Team page: info, squad, fixtures/results, performance stats, follow.
@@ -109,6 +111,8 @@ class _TeamPageState extends State<TeamPage> {
           '${s.founded}: ${digits(d!.founded, fa: app.fa)}',
         ),
       if (d?.venue != null) (Icons.stadium_outlined, '${s.venue}: ${d!.venue}'),
+      if (d?.coach != null)
+        (Icons.person_outline_rounded, '${s.coach}: ${d!.coach}'),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -155,30 +159,54 @@ class _TeamPageState extends State<TeamPage> {
                 ),
               ],
               const SizedBox(height: 16),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: fav ? context.surface2 : GColors.green,
-                  foregroundColor: fav ? context.accentText : Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: fav ? context.surface2 : GColors.green,
+                      foregroundColor: fav ? context.accentText : Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 11,
+                      ),
+                    ),
+                    onPressed: () async {
+                      await app.toggleFavTeam(team);
+                      if (app.isFavTeam(team.id)) {
+                        unawaited(Fcm.instance.subscribeTeam(team.id));
+                      } else {
+                        unawaited(Fcm.instance.unsubscribeTeam(team.id));
+                      }
+                    },
+                    icon: Icon(
+                      fav ? Icons.star_rounded : Icons.star_border_rounded,
+                    ),
+                    label: Text(fav ? s.following : s.follow),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 11,
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 11,
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => TeamComparePage(team: team),
+                      ),
+                    ),
+                    icon: const Icon(Icons.compare_arrows_rounded, size: 18),
+                    label: Text(s.compare),
                   ),
-                ),
-                onPressed: () async {
-                  await app.toggleFavTeam(team);
-                  if (app.isFavTeam(team.id)) {
-                    unawaited(Fcm.instance.subscribeTeam(team.id));
-                  } else {
-                    unawaited(Fcm.instance.unsubscribeTeam(team.id));
-                  }
-                },
-                icon: Icon(
-                  fav ? Icons.star_rounded : Icons.star_border_rounded,
-                ),
-                label: Text(fav ? s.following : s.follow),
+                ],
               ),
               if (d != null && d.stats.isNotEmpty) ...[
                 const SizedBox(height: 18),
@@ -291,59 +319,85 @@ class _TeamPageState extends State<TeamPage> {
             child: Column(
               children: [
                 for (var i = 0; i < entry.value.length; i++) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: context.greenSoft,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            entry.value[i].number == null
-                                ? '–'
-                                : digits(entry.value[i].number, fa: app.fa),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: context.accentText,
+                  InkWell(
+                    onTap: entry.value[i].id.isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PlayerPage(
+                                player: PlayerRef(
+                                  id: entry.value[i].id,
+                                  name: entry.value[i].name,
+                                  nameFa: entry.value[i].nameFa,
+                                  image: entry.value[i].image,
+                                  position: entry.value[i].position,
+                                  nationality: entry.value[i].nationality,
+                                  number: entry.value[i].number,
+                                  age: entry.value[i].age,
+                                  rating: entry.value[i].rating,
+                                  teamId: _detail!.team.id,
+                                  teamName: _detail!.team.name,
+                                  teamNameFa: _detail!.team.nameFa,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                entry.value[i].name,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                [
-                                  if (entry.value[i].nationality != null)
-                                    entry.value[i].nationality!,
-                                  if (entry.value[i].age != null)
-                                    '${s.age} ${digits(entry.value[i].age, fa: app.fa)}',
-                                ].join(' · '),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: context.muted,
-                                ),
-                              ),
-                            ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          PlayerAvatar(
+                            name: entry.value[i].display(app.fa),
+                            image: entry.value[i].image,
+                            size: 38,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 26,
+                            child: Text(
+                              entry.value[i].number == null
+                                  ? '–'
+                                  : digits(entry.value[i].number, fa: app.fa),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: context.accentText,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  entry.value[i].display(app.fa),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  [
+                                    if (entry.value[i].nationality != null)
+                                      entry.value[i].nationality!,
+                                    if (entry.value[i].age != null)
+                                      '${s.age} ${digits(entry.value[i].age, fa: app.fa)}',
+                                  ].join(' · '),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: context.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (entry.value[i].rating != null)
+                            RatingBadge(rating: entry.value[i].rating!),
+                        ],
+                      ),
                     ),
                   ),
                   if (i != entry.value.length - 1)

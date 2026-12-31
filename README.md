@@ -26,22 +26,33 @@ GOAL API  ──▶  Backend (Node.js on Cloudflare Workers, cache + quota guard
 | `backend/` | بک‌اند Node.js روی Cloudflare Workers + تست‌ها |
 | `.github/workflows/build.yml` | تست بک‌اند + analyze/test فلاتر + ساخت APK و انتشار prerelease |
 
-## قابلیت‌ها / Features
+## قابلیت‌ها / Features (v2.0.0)
 
-- خانه: مسابقات زنده، بازی‌های امروز، انتخاب تاریخ، فیلتر لیگ، مسابقات موردعلاقه
-- جزئیات مسابقه: نتیجه و دقیقه، رویدادها، ترکیب روی زمین، آمار مقایسه‌ای، جدول لیگ، رودررو
-- صفحه لیگ: جدول، بازی‌های گذشته/آینده، بهترین گلزنان
-- صفحه تیم: اطلاعات، بازیکنان، مسابقات، آمار
-- جست‌وجوی تیم، بازیکن و لیگ؛ علاقه‌مندی‌های محلی
-- تنظیمات: زبان، تم، اعلان‌ها، منطقه زمانی، اندازه متن، تقویم شمسی/میلادی
+- خانه: مسابقات زنده، بازی‌های امروز، انتخاب تاریخ، فیلتر لیگ، مسابقات موردعلاقه، ابزارها
+- طراحی Premium Dark: مشکی عمیق + سبز نئونی، کارت‌های گرد مدرن، انیمیشن نرم؛ تم روشن هم هست
+- جزئیات مسابقه با تب‌ها: نمای کلی (رویداد + گزارش لحظه‌ای)، ترکیب روی زمین با امتیاز بازیکن، آمار، خط زمانی، رودررو، جدول لیگ (با فرم و منطقه‌بندی)
+- صفحه بازیکن: عکس/آواتار، اطلاعات، تیم، آمار فصل و امتیاز، نمودار بازی‌به‌بازی فقط با داده واقعی، علاقه‌مندی و مقایسه
+- صفحه تیم: سرمربی، بازیکنان با عکس و لمس به صفحه بازیکن، مسابقات، آمار، مقایسه تیم‌ها
+- صفحه لیگ: جدول، بازی‌های گذشته/آینده، بهترین گلزنان (لمس به صفحه بازیکن)
+- جستجوی هوشمند فارسی/انگلیسی: نرمال‌سازی حروف فارسی/عربی، ترجمه نام‌ها (آرسنال ← Arsenal)، تحمل غلط تایپی، پیشنهاد خودکار، جستجوهای اخیر و کش نتایج
+- خبرها: فید خبر (منبع ESPN، متن انگلیسی) با فیلتر نقل‌وانتقالات و کش آفلاین
+- فانتزی محلی: بودجه مجازی ۱۰۰، ترکیب ۱۱ نفره + کاپیتان، چیدمان، تعویض هفتگی محدود، امتیاز از رویدادهای واقعی بازی‌ها، تیم هفته و لیگ خصوصی محلی — بدون پول و بدون رقیب ساختگی
+- ترکیب‌ساز: چیدمان‌های مختلف، انتخاب بازیکن از جستجو/علاقه‌مندی/نام دستی، ذخیره محلی و اشتراک تصویری
+- مقایسه بازیکنان با نوارهای آمار واقعی
+- پروفایل محلی: نام، رنگ آواتار، تیم و بازیکن محبوب (بدون حساب کاربری)
+- به‌روزرسانی درون‌برنامه‌ای از GitHub Releases با بررسی SHA-256 قبل از نصب
+- تنظیمات: زبان، تم، اعلان‌ها (گل/شروع/پایان/کارت قرمز)، منطقه زمانی، اندازه متن، تقویم شمسی/میلادی؛ لمس اعلان بازی را باز می‌کند
 - ویجت اندروید، اشتراک‌گذاری نتیجه به‌صورت کارت تصویری، حالت بدون اسپویل
 - Skeleton loading، حالت خالی/خطا، کش آفلاین، وضعیت اتصال و آخرین به‌روزرسانی
 
+> نکته به‌روزرسانی: نسخه ۱٫۰٫۰ آپدیتر ندارد؛ برای رفتن به نسخه ۲ یک بار APK را دستی نصب کنید. از نسخه ۲ به بعد به‌روزرسانی داخل خود برنامه انجام می‌شود.
+> Update note: v1.0.0 has no updater; install the v2 APK once manually. From v2 on, updates happen in-app.
+
 ## اعلان‌ها / Notifications
 
-- اعلان محلی (گل/شروع/پایان) با بررسی دوره‌ای پس‌زمینه روی گوشی کار می‌کند.
+- اعلان محلی (گل/شروع/پایان/کارت قرمز) با بررسی دوره‌ای پس‌زمینه روی گوشی کار می‌کند؛ لمس اعلان صفحه بازی را باز می‌کند.
 - پوش واقعی FCM آماده است اما نیازمند پروژه Firebase شماست: `google-services.json` را در `app/android/app/` بگذارید و دو خط پلاگین را طبق `app/NOTES.md` فعال کنید؛ سمت سرور هم سکرت‌های `FCM_SERVICE_ACCOUNT_JSON` و `WEBHOOK_SECRET` لازم‌اند (جزئیات در `backend/README.md`). هیچ‌کدام را در چت یا ریپو نفرستید.
-- Local goal/kickoff/full-time notifications work via periodic background checks. Real FCM push is implemented but needs your Firebase project: place `google-services.json` in `app/android/app/`, enable the plugin lines per `app/NOTES.md`, and set `FCM_SERVICE_ACCOUNT_JSON` + `WEBHOOK_SECRET` backend secrets (see `backend/README.md`). Never commit or chat-send them.
+- Local goal/kickoff/full-time/red-card notifications work via periodic background checks; tapping one opens the match. Real FCM push is implemented but needs your Firebase project: place `google-services.json` in `app/android/app/`, enable the plugin lines per `app/NOTES.md`, and set `FCM_SERVICE_ACCOUNT_JSON` + `WEBHOOK_SECRET` backend secrets (see `backend/README.md`). Never commit or chat-send them.
 
 ## زنده / Live updates
 

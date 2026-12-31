@@ -1,0 +1,85 @@
+{
+ "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+ "rows": [
+  {
+   "position": 1,
+   "team": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال"
+   },
+   "played": 18,
+   "won": 12,
+   "drawn": 5,
+   "lost": 1,
+   "gf": 31,
+   "ga": 16,
+   "gd": 15,
+   "points": 41
+  },
+  {
+   "position": 2,
+   "team": {
+    "id": "cmr7fpx0e2ybgrx06dajtxqc1",
+    "name": "Manchester City",
+    "nameFa": "منچسترسیتی"
+   },
+   "played": 18,
+   "won": 10,
+   "drawn": 5,
+   "lost": 3,
+   "gf": 34,
+   "ga": 22,
+   "gd": 12,
+   "points": 35
+  },
+  {
+   "position": 3,
+   "team": {
+    "id": "cmr7hvawg3yvjrx06k5oxc15a",
+    "name": "Brighton & Hove Albion",
+    "nameFa": "Brighton & Hove Albion"
+   },
+   "played": 18,
+   "won": 10,
+   "drawn": 4,
+   "lost": 4,
+   "gf": 37,
+   "ga": 12,
+   "gd": 25,
+   "points": 34
+  },
+  {
+   "position": 4,
+   "team": {
+    "id": "cmr7hvad33yp7rx06q6tlbmde",
+    "name": "Liverpool",
+    "nameFa": "لیورپول"
+   },
+   "played": 18,
+   "won": 9,
+   "drawn": 6,
+   "lost": 3,
+   "gf": 29,
+   "ga": 19,
+   "gd": 10,
+   "points": 33
+  },
+  {
+   "position": 5,
+   "team": {
+    "id": "cmr7hvaub3ytrrx0630woiniv",
+    "name": "Leeds United",
+    "nameFa": "لیدز یونایتد"
+   },
+   "played": 18,
+   "won": 8,
+   "drawn": 6,
+   "lost": 4,
+   "gf": 27,
+   "ga": 14,
+   "gd": 13,
+   "points": 30
+  }
+ ]
+}

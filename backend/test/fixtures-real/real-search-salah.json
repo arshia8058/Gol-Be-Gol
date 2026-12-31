@@ -1,0 +1,37 @@
+{
+ "leagues": [],
+ "teams": [
+  {
+   "id": "cmrjf2ewi9ohpt507tt789pvr",
+   "name": "Salalah",
+   "nameFa": "Salalah",
+   "logo": "https://media.goal-api.com/badges/9964_salalah.jpg"
+  },
+  {
+   "id": "cmri0gkbgbr6mlb07s324klf3",
+   "name": "Sabah",
+   "nameFa": "Sabah",
+   "logo": "https://media.goal-api.com/badges/1305_sabah.jpg"
+  },
+  {
+   "id": "cmrjf2hwu9pcxt5078h29ju5z",
+   "name": "Salam",
+   "nameFa": "Salam",
+   "logo": "https://media.goal-api.com/badges/36790_salam.jpg"
+  }
+ ],
+ "players": [
+  {
+   "id": "cmr7be5yq0rj2rx06cchg9z1f",
+   "name": "Mohamed Salah"
+  },
+  {
+   "id": "cmri0grc5btdwlb072uf6pufe",
+   "name": "Salah Oulad M'Hand"
+  },
+  {
+   "id": "cmr7bei0v0vznrx06p0q3n3it",
+   "name": "Salah Moussaddaq"
+  }
+ ]
+}

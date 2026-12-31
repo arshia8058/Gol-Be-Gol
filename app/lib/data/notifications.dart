@@ -2,6 +2,11 @@ import 'dart:convert';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
+
+import '../core/nav.dart';
+import '../ui/match_page.dart';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
@@ -34,11 +39,48 @@ class Notifier {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
+        onDidReceiveNotificationResponse: (response) =>
+            _openFromPayload(response.payload),
       );
       _ready = true;
+      // Cold start from a notification tap.
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        _openFromPayload(launch!.notificationResponse?.payload);
+      }
     } catch (e) {
       debugPrint('Notifier init failed: $e');
     }
+  }
+
+  /// Payload is the match JSON; opens the match page via the global
+  /// navigator (retrying briefly on cold start until it is mounted).
+  void _openFromPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    Match match;
+    try {
+      match = Match.fromJson(
+        Map<String, dynamic>.from(jsonDecode(payload) as Map),
+      );
+    } catch (_) {
+      return;
+    }
+    if (match.id.isEmpty) return;
+    void push(int attempt) {
+      final navigator = navigatorKey.currentState;
+      if (navigator != null) {
+        navigator.push(
+          MaterialPageRoute(builder: (_) => MatchPage(match: match)),
+        );
+      } else if (attempt < 20) {
+        Future<void>.delayed(
+          const Duration(milliseconds: 300),
+          () => push(attempt + 1),
+        );
+      }
+    }
+
+    push(0);
   }
 
   Future<bool> requestPermission() async {
@@ -58,6 +100,7 @@ class Notifier {
     required int id,
     required String title,
     required String body,
+    String? payload,
   }) async {
     await init();
     try {
@@ -69,12 +112,13 @@ class Notifier {
           android: AndroidNotificationDetails(
             'gol_be_gol_matches',
             'گل‌به‌گل — بازی‌ها',
-            channelDescription: 'Goal, kick-off and full-time alerts',
+            channelDescription: 'Goal, kick-off, full-time and red-card alerts',
             importance: Importance.high,
             priority: Priority.high,
-            color: Color(0xFF16A34A),
+            color: Color(0xFF00E65C),
           ),
         ),
+        payload: payload,
       );
     } catch (e) {
       debugPrint('Notifier show failed: $e');
@@ -117,8 +161,8 @@ void callbackDispatcher() {
   });
 }
 
-String _snapshot(Match m) =>
-    '${m.homeScore ?? -1}-${m.awayScore ?? -1}-${m.status.name}';
+String _snapshot(Match m, {int redCards = 0}) =>
+    '${m.homeScore ?? -1}-${m.awayScore ?? -1}-${m.status.name}-$redCards';
 
 /// One polling pass: fetch marked matches, diff against snapshots, notify,
 /// and refresh the home-screen widget. Also called from the foreground after
@@ -164,6 +208,20 @@ Future<void> runBackgroundCheck() async {
       fresh[m.id] = m;
     }
   } catch (_) {}
+  // Match details for live marked matches: needed for red-card diffing.
+  final redCards = <String, int>{};
+  final redCardOn = prefs.getBool(PrefKeys.notifRedCard) ?? true;
+  if (enabled && redCardOn) {
+    for (final m in marked) {
+      final live = fresh[m.id];
+      if (live == null || !live.isLive) continue;
+      try {
+        final detail = await api.match(m.id);
+        redCards[m.id] = detail.events.where((e) => e.isRedCard).length;
+        fresh[m.id] = detail.match;
+      } catch (_) {}
+    }
+  }
   for (final m in marked) {
     if (fresh.containsKey(m.id)) continue;
     // Skip matches far in the future to save data/battery.
@@ -181,28 +239,42 @@ Future<void> runBackgroundCheck() async {
     final goalOn = prefs.getBool(PrefKeys.notifGoal) ?? true;
     final kickoffOn = prefs.getBool(PrefKeys.notifKickoff) ?? true;
     final fulltimeOn = prefs.getBool(PrefKeys.notifFulltime) ?? true;
+    final redOn = prefs.getBool(PrefKeys.notifRedCard) ?? true;
     for (final old in marked) {
       final m = fresh[old.id];
       if (m == null) continue;
       final prev = snapshots[m.id];
-      final now = _snapshot(m);
+      final now = _snapshot(m, redCards: redCards[m.id] ?? 0);
       if (prev == null || prev == now) continue;
       final parts = prev.split('-');
       final prevHome = int.tryParse(parts.first) ?? -1;
       final prevAway = parts.length > 1 ? int.tryParse(parts[1]) ?? -1 : -1;
       final prevStatus = parts.length > 2 ? parts[2] : '';
+      final prevRed = parts.length > 3 ? int.tryParse(parts[3]) ?? 0 : 0;
+      final payload = jsonEncode(m.toJson());
       final scoreLine =
           '${m.home.display(fa)} ${m.homeScore ?? 0} - ${m.awayScore ?? 0} ${m.away.display(fa)}';
       final id = m.id.hashCode & 0x7fffffff;
 
       final homeScored = (m.homeScore ?? 0) > prevHome && prevHome >= 0;
       final awayScored = (m.awayScore ?? 0) > prevAway && prevAway >= 0;
+      if (redOn && (redCards[m.id] ?? 0) > prevRed && m.isLive) {
+        await Notifier.instance.show(
+          id: id + 1,
+          title: s.redCardNotifTitle(
+            '${m.home.display(fa)} - ${m.away.display(fa)}',
+          ),
+          body: scoreLine,
+          payload: payload,
+        );
+      }
       if (goalOn && (homeScored || awayScored) && m.isLive) {
         final scorer = homeScored ? m.home.display(fa) : m.away.display(fa);
         await Notifier.instance.show(
           id: id,
           title: s.goalNotifTitle(scorer),
           body: scoreLine,
+          payload: payload,
         );
       } else if (kickoffOn &&
           prevStatus == MatchStatus.scheduled.name &&
@@ -213,6 +285,7 @@ Future<void> runBackgroundCheck() async {
             '${m.home.display(fa)} - ${m.away.display(fa)}',
           ),
           body: m.leagueDisplay(fa),
+          payload: payload,
         );
       } else if (fulltimeOn &&
           prevStatus != MatchStatus.finished.name &&
@@ -221,6 +294,7 @@ Future<void> runBackgroundCheck() async {
           id: id,
           title: s.fulltimeNotifTitle(scoreLine),
           body: m.leagueDisplay(fa),
+          payload: payload,
         );
       }
     }
@@ -228,7 +302,10 @@ Future<void> runBackgroundCheck() async {
 
   // Persist fresh snapshots + marked-match updates.
   for (final m in fresh.values) {
-    snapshots[m.id] = _snapshot(m);
+    // Keep the last known red-card count when this pass did not fetch it.
+    final prevParts = (snapshots[m.id] ?? '').split('-');
+    final prevRed = prevParts.length > 3 ? int.tryParse(prevParts[3]) ?? 0 : 0;
+    snapshots[m.id] = _snapshot(m, redCards: redCards[m.id] ?? prevRed);
   }
   await prefs.setString(PrefKeys.matchSnapshots, jsonEncode(snapshots));
   if (marked.isNotEmpty) {

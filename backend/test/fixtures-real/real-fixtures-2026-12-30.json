@@ -1,0 +1,97 @@
+{
+ "date": "2026-12-30",
+ "leagues": [
+  {
+   "id": "cmr77dvkr005nrx06lp7rvp49",
+   "name": "Premier League",
+   "nameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "matches": [
+    {
+     "id": "cmu75jsea4cbgkm08szin4sy3",
+     "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+     "leagueName": "Premier League",
+     "leagueNameFa": "لیگ برتر انگلیس",
+     "country": "England",
+     "home": {
+      "id": "cmr7huvou3t70rx060qqsehz2",
+      "name": "Coventry City",
+      "nameFa": "Coventry City",
+      "logo": "https://media.goal-api.com/badges/3094_coventry-city.jpg"
+     },
+     "away": {
+      "id": "cmr7hvaw93yvcrx06dt8w50gk",
+      "name": "Brentford",
+      "nameFa": "Brentford",
+      "logo": "https://media.goal-api.com/badges/3086_brentford.jpg"
+     },
+     "homeScore": 1,
+     "awayScore": 3,
+     "status": "finished",
+     "minute": null,
+     "period": "FINISHED",
+     "kickoffUtc": "2026-12-30T19:30:00.000Z",
+     "venue": null,
+     "referee": "Josh Smith, England",
+     "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+    },
+    {
+     "id": "cmu75jsec4cbikm08qwpwtqzl",
+     "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+     "leagueName": "Premier League",
+     "leagueNameFa": "لیگ برتر انگلیس",
+     "country": "England",
+     "home": {
+      "id": "cmr7hvad43yp8rx06hrv9xvja",
+      "name": "Crystal Palace",
+      "nameFa": "Crystal Palace",
+      "logo": "https://media.goal-api.com/badges/3429_crystal-palace.jpg"
+     },
+     "away": {
+      "id": "cmr7hvavx3yv2rx06nfvmg7e0",
+      "name": "AFC Bournemouth",
+      "nameFa": "AFC Bournemouth",
+      "logo": "https://media.goal-api.com/badges/3071_afc-bournemouth.jpg"
+     },
+     "homeScore": 0,
+     "awayScore": 2,
+     "status": "finished",
+     "minute": null,
+     "period": "FINISHED",
+     "kickoffUtc": "2026-12-30T19:30:00.000Z",
+     "venue": null,
+     "referee": "Andrew Kitchen, England",
+     "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+    },
+    {
+     "id": "cmu75jsee4cbkkm08nmegsbmu",
+     "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+     "leagueName": "Premier League",
+     "leagueNameFa": "لیگ برتر انگلیس",
+     "country": "England",
+     "home": {
+      "id": "cmr7hvaw63yvarx06ut7n85z0",
+      "name": "Fulham",
+      "nameFa": "Fulham",
+      "logo": "https://media.goal-api.com/badges/3085_fulham.jpg"
+     },
+     "away": {
+      "id": "cmr7foowe2kf3rx06u6eu3rhl",
+      "name": "Arsenal FC",
+      "nameFa": "آرسنال",
+      "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+     },
+     "homeScore": 1,
+     "awayScore": 2,
+     "status": "finished",
+     "minute": null,
+     "period": "FINISHED",
+     "kickoffUtc": "2026-12-30T19:30:00.000Z",
+     "venue": null,
+     "referee": "Craig Pawson, England",
+     "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+    }
+   ]
+  }
+ ]
+}

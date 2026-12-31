@@ -6,6 +6,7 @@ import '../data/api.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'match_page.dart';
+import 'player_page.dart';
 import 'team_page.dart';
 import 'widgets.dart';
 
@@ -296,58 +297,84 @@ class _LeaguePageState extends State<LeaguePage> {
               ),
               const Divider(),
               for (var i = 0; i < scorers.length; i++) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          digits(i + 1, fa: app.fa),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              scorers[i].playerName,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
+                InkWell(
+                  onTap: scorers[i].playerId.isEmpty
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PlayerPage(
+                              player: PlayerRef(
+                                id: scorers[i].playerId,
+                                name: scorers[i].display(app.fa),
+                                nameFa: scorers[i].playerNameFa,
+                                image: scorers[i].image,
+                                rating: scorers[i].rating,
+                                teamId: scorers[i].team?.id,
+                                teamName: scorers[i].team?.name,
+                                teamNameFa: scorers[i].team?.nameFa,
                               ),
                             ),
-                            if (scorers[i].team != null)
+                          ),
+                        ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 30,
+                          child: Text(
+                            digits(i + 1, fa: app.fa),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        PlayerAvatar(
+                          name: scorers[i].display(app.fa),
+                          image: scorers[i].image,
+                          size: 34,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                scorers[i].team!.display(app.fa),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: context.muted,
+                                scorers[i].display(app.fa),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                          ],
+                              if (scorers[i].team != null)
+                                Text(
+                                  scorers[i].team!.display(app.fa),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: context.muted,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      SizedBox(
-                        width: 52,
-                        child: Text(
-                          digits(scorers[i].goals, fa: app.fa),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            digits(scorers[i].goals, fa: app.fa),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                         ),
-                      ),
-                      SizedBox(
-                        width: 52,
-                        child: Text(
-                          digits(scorers[i].assists, fa: app.fa),
-                          textAlign: TextAlign.center,
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            digits(scorers[i].assists, fa: app.fa),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 if (i != scorers.length - 1)

@@ -143,7 +143,7 @@ class MatchCard extends StatelessWidget {
     final live = match.isLive;
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -381,7 +381,7 @@ class SectionTitle extends StatelessWidget {
             width: 4,
             height: 18,
             decoration: BoxDecoration(
-              color: GColors.green,
+              color: context.accentText,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -631,11 +631,7 @@ class StandingsTable extends StatelessWidget {
                             width: 3,
                             height: 18,
                             decoration: BoxDecoration(
-                              color: row.position <= 4
-                                  ? GColors.green
-                                  : (row.position > rows.length - 3
-                                        ? GColors.liveRed
-                                        : Colors.transparent),
+                              color: _zoneColor(context, row, rows.length),
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -654,16 +650,25 @@ class StandingsTable extends StatelessWidget {
                     TeamAvatar(team: row.team, size: 26, fa: app.fa),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        row.team.display(app.fa),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: highlightTeamIds.contains(row.team.id)
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            row.team.display(app.fa),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: highlightTeamIds.contains(row.team.id)
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                          if (row.form.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            FormChips(form: row.form),
+                          ],
+                        ],
                       ),
                     ),
                     cell('${row.played}'),
@@ -679,6 +684,218 @@ class StandingsTable extends StatelessWidget {
             if (row != rows.last) const Divider(indent: 12, endIndent: 12),
           ],
         ],
+      ),
+    );
+  }
+}
+
+Color _zoneColor(BuildContext context, StandingRow row, int total) {
+  final zone = (row.zone ?? '').toLowerCase();
+  if (zone.contains('champion') || zone.contains('promotion')) {
+    return context.accentText;
+  }
+  if (zone.contains('europa') || zone.contains('conference')) {
+    return GColors.amber;
+  }
+  if (zone.contains('relegat') || zone.contains('drop')) {
+    return GColors.liveRed;
+  }
+  if (zone.isNotEmpty) return context.muted;
+  // No zone data from the backend: keep the classic top-4 / bottom-3 hint.
+  if (row.position <= 4) return context.accentText;
+  if (row.position > total - 3) return GColors.liveRed;
+  return Colors.transparent;
+}
+
+/// Recent-form chips (W/D/L) from real backend form data.
+class FormChips extends StatelessWidget {
+  const FormChips({super.key, required this.form});
+  final List<String> form;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final r in form.take(5)) ...[
+          Container(
+            width: 16,
+            height: 16,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: switch (r) {
+                'W' => context.accentFill,
+                'L' => GColors.liveRed,
+                _ => context.surface2,
+              },
+              shape: BoxShape.circle,
+              border: Border.all(color: context.border, width: 0.5),
+            ),
+            child: Text(
+              app.fa
+                  ? switch (r) {
+                      'W' => 'ب',
+                      'L' => 'خ',
+                      _ => 'م',
+                    }
+                  : r,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: r == 'D' ? context.muted : Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 3),
+        ],
+      ],
+    );
+  }
+}
+
+/// Player photo when the backend provides one, initials avatar otherwise.
+class PlayerAvatar extends StatelessWidget {
+  const PlayerAvatar({
+    super.key,
+    required this.name,
+    this.image,
+    this.size = 40,
+  });
+  final String name;
+  final String? image;
+  final double size;
+
+  String get _initials {
+    final words = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return '؟';
+    if (words.length == 1) return words.first.characters.take(2).toString();
+    return '${words.first.characters.first}${words.last.characters.first}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = image;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: context.greenSoft,
+        shape: BoxShape.circle,
+        border: Border.all(color: context.border),
+      ),
+      alignment: Alignment.center,
+      child: (img != null && img.startsWith('http'))
+          ? ClipOval(
+              child: Image.network(
+                img,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _text(context),
+              ),
+            )
+          : _text(context),
+    );
+  }
+
+  Widget _text(BuildContext context) => Text(
+    _initials,
+    style: TextStyle(
+      fontSize: size * 0.34,
+      fontWeight: FontWeight.w700,
+      color: context.accentText,
+    ),
+  );
+}
+
+/// Local-profile avatar: chosen color + name initial.
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({super.key, this.size = 38});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final name = app.profileName.trim();
+    final initial = name.isEmpty ? null : name.characters.first.toUpperCase();
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Color(app.profileColor),
+        shape: BoxShape.circle,
+        border: Border.all(color: context.border),
+      ),
+      alignment: Alignment.center,
+      child: initial == null
+          ? Icon(Icons.person_rounded, size: size * 0.55, color: Colors.white)
+          : Text(
+              initial,
+              style: TextStyle(
+                fontSize: size * 0.42,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+    );
+  }
+}
+
+/// Gentle fade/slide-in for list items (staggered by [index]).
+class Appear extends StatelessWidget {
+  const Appear({super.key, required this.child, this.index = 0});
+  final Widget child;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 320 + (index.clamp(0, 8) * 40)),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - value)),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Rating badge (only rendered when a real rating exists).
+class RatingBadge extends StatelessWidget {
+  const RatingBadge({super.key, required this.rating});
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final color = rating >= 7.5
+        ? context.accentFill
+        : rating >= 6.5
+        ? GColors.amber
+        : GColors.liveRed;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        digits(rating.toStringAsFixed(1), fa: app.fa),
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
       ),
     );
   }

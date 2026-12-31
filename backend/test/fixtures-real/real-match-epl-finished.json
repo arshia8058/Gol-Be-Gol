@@ -1,0 +1,431 @@
+{
+ "match": {
+  "id": "cmu75jsea4cbgkm08szin4sy3",
+  "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+  "leagueName": "Premier League",
+  "leagueNameFa": "لیگ برتر انگلیس",
+  "country": "England",
+  "home": {
+   "id": "cmr7huvou3t70rx060qqsehz2",
+   "name": "Coventry City",
+   "nameFa": "Coventry City",
+   "logo": "https://media.goal-api.com/badges/3094_coventry-city.jpg"
+  },
+  "away": {
+   "id": "cmr7hvaw93yvcrx06dt8w50gk",
+   "name": "Brentford",
+   "nameFa": "Brentford",
+   "logo": "https://media.goal-api.com/badges/3086_brentford.jpg"
+  },
+  "homeScore": 1,
+  "awayScore": 3,
+  "status": "finished",
+  "minute": null,
+  "period": "FINISHED",
+  "kickoffUtc": "2026-12-30T19:30:00.000Z",
+  "venue": null,
+  "referee": "Josh Smith, England",
+  "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+ },
+ "events": [
+  {
+   "minute": "5",
+   "type": "goal",
+   "side": "away",
+   "title": "J. Anthony",
+   "detail": "گل · پاس گل: I. Thiago · 0 - 1"
+  },
+  {
+   "minute": "10",
+   "type": "card",
+   "side": "home",
+   "title": "F. Onyeka",
+   "detail": "کارت زرد"
+  },
+  {
+   "minute": "27",
+   "type": "goal",
+   "side": "home",
+   "title": "J. Rudoni",
+   "detail": "گل · پاس گل: M. van Ewijk · 1 - 1"
+  },
+  {
+   "minute": "45",
+   "type": "goal",
+   "side": "away",
+   "title": "I. Thiago",
+   "detail": "گل · 1 - 2"
+  },
+  {
+   "minute": "66",
+   "type": "card",
+   "side": "home",
+   "title": "F. Onyeka",
+   "detail": "کارت زرد"
+  },
+  {
+   "minute": "66",
+   "type": "card",
+   "side": "home",
+   "title": "F. Onyeka",
+   "detail": "کارت قرمز"
+  },
+  {
+   "minute": "66",
+   "type": "sub",
+   "side": "unknown",
+   "title": "E. Simms",
+   "detail": "به جای Y. Gboho"
+  },
+  {
+   "minute": "73",
+   "type": "sub",
+   "side": "unknown",
+   "title": "D. Ouattara",
+   "detail": "به جای J. Anthony"
+  }
+ ],
+ "lineups": {
+  "homeFormation": "4-2-3-1",
+  "awayFormation": "4-2-3-1",
+  "home": [
+   {
+    "id": "cmr7hv3ie3vwrrx06zcmc4tzo",
+    "name": "Carl Rushworth",
+    "number": 19,
+    "position": "Goalkeepers",
+    "ordinal": 1
+   },
+   {
+    "id": "cmr7hv3ko3vy5rx06cgyvlrsg",
+    "name": "Milan van Ewijk",
+    "number": 27,
+    "position": "Defenders",
+    "ordinal": 2
+   },
+   {
+    "id": "cmr7hv3k03vxrrx0618dr3bw6",
+    "name": "Bobby Thomas",
+    "number": 4,
+    "position": "Defenders",
+    "ordinal": 3
+   },
+   {
+    "id": "cmr7bejnq0wt0rx06uf4sfeps",
+    "name": "Ethan Pinnock",
+    "number": 2,
+    "position": "Defenders",
+    "ordinal": 4
+   },
+   {
+    "id": "cmr7huz7m3twrrx061e2fpv4f",
+    "name": "Stephen Mfuni",
+    "number": 12,
+    "position": "Defenders",
+    "ordinal": 5
+   },
+   {
+    "id": "cmr7beaa70t6srx06zl5xqogm",
+    "name": "Frank Onyeka",
+    "number": 16,
+    "position": "Midfielders",
+    "ordinal": 6
+   },
+   {
+    "id": "cmr7hv3lm3vyjrx06upvuu8fm",
+    "name": "Matt Grimes",
+    "number": 6,
+    "position": "Midfielders",
+    "ordinal": 7
+   },
+   {
+    "id": "cmr7hv3ja3vxbrx060dudc3zv",
+    "name": "Tatsuhiro Sakamoto",
+    "number": 7,
+    "position": "Midfielders",
+    "ordinal": 8
+   },
+   {
+    "id": "cmr7hv3j73vx9rx06smir1zrx",
+    "name": "Jack Rudoni",
+    "number": 5,
+    "position": "Midfielders",
+    "ordinal": 9
+   },
+   {
+    "id": "cmr7oa3lv6ghgrx06cx4y6epl",
+    "name": "Yann Gboho",
+    "number": 34,
+    "position": "Forwards",
+    "ordinal": 10
+   },
+   {
+    "id": "cmr7djaj11irarx0686ujzkz5",
+    "name": "Brandon Thomas-Asante",
+    "number": 23,
+    "position": "Forwards",
+    "ordinal": 11
+   }
+  ],
+  "away": [
+   {
+    "id": "cmr7hvejo3zmerx06vcm8jbqz",
+    "name": "Caoimhin Kelleher",
+    "number": 1,
+    "position": "Goalkeepers",
+    "ordinal": 1
+   },
+   {
+    "id": "cmr7fqmbl379yrx06oprn29j2",
+    "name": "Michael Kayode",
+    "number": 33,
+    "position": "Defenders",
+    "ordinal": 2
+   },
+   {
+    "id": "cmr7hvek43zmorx06jrjv2lab",
+    "name": "Kristoffer Ajer",
+    "number": 20,
+    "position": "Defenders",
+    "ordinal": 3
+   },
+   {
+    "id": "cmr7hvelm3znirx067qxayn1q",
+    "name": "Sepp van den Berg",
+    "number": 4,
+    "position": "Defenders",
+    "ordinal": 4
+   },
+   {
+    "id": "cmr7hvejz3zmmrx06ollqtzak",
+    "name": "Keane Lewis-Potter",
+    "number": 23,
+    "position": "Midfielders",
+    "ordinal": 5
+   },
+   {
+    "id": "cmr7hvekl3zmyrx06app68qc3",
+    "name": "Yehor Yarmoliuk",
+    "number": 6,
+    "position": "Midfielders",
+    "ordinal": 6
+   },
+   {
+    "id": "cmr7hvejq3zmgrx065x0y3iaa",
+    "name": "Vitaly Janelt",
+    "number": 27,
+    "position": "Midfielders",
+    "ordinal": 7
+   },
+   {
+    "id": "cmr7hvhgc40iurx06lnsc6vbr",
+    "name": "Jaidon Anthony",
+    "number": 19,
+    "position": "Forwards",
+    "ordinal": 8
+   },
+   {
+    "id": "cmr7hvelv3znorx06w2wiv6ae",
+    "name": "Mikkel Damsgaard",
+    "number": 24,
+    "position": "Midfielders",
+    "ordinal": 9
+   },
+   {
+    "id": "cmr7hveke3zmurx06vkahppxc",
+    "name": "Kevin Schade",
+    "number": 7,
+    "position": "Midfielders",
+    "ordinal": 10
+   },
+   {
+    "id": "cmr7beeax0ut6rx064fpuzv0w",
+    "name": "Igor Thiago",
+    "number": 9,
+    "position": "Forwards",
+    "ordinal": 11
+   }
+  ],
+  "homeSubs": [
+   {
+    "id": "cmr7fpy5n2yknrx06yvdodkux",
+    "name": "Daniel Bentley",
+    "number": 25,
+    "position": "Goalkeepers",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7hv3j03vx5rx06c7wu85x0",
+    "name": "Jay DaSilva",
+    "number": 3,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7hv3js3vxlrx06h40hvp1w",
+    "name": "Ellis Simms",
+    "number": 9,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7bejm00wrorx06w8v9y8yi",
+    "name": "Ephron Mason-Clark",
+    "number": 10,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7bejlq0wrirx06u0y9mkia",
+    "name": "Joel Latibeaudiere",
+    "number": 22,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79jdr705csrx06x0jer7lx",
+    "name": "Aurèle Amenda",
+    "number": 24,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7hv3jt3vxnrx06t5ywz0at",
+    "name": "Victor Torp",
+    "number": 29,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7huwui3th5rx06k21ic2ku",
+    "name": "Gustavo Hamer",
+    "number": 38,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7ob4ng6s72rx06netmgqd1",
+    "name": "Sidiki Cherif",
+    "number": 49,
+    "position": "Forwards",
+    "ordinal": 0
+   }
+  ],
+  "awaySubs": [
+   {
+    "id": "cmr7hveiw3zm8rx06op55t36u",
+    "name": "Ellery Balcombe",
+    "number": 31,
+    "position": "Goalkeepers",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7hvely3znqrx06ry4o2glm",
+    "name": "Josh Dasilva",
+    "number": 10,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be5ab0r6urx062svz84wz",
+    "name": "Dango Ouattara",
+    "number": 11,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtfak81933l4o80730f5aroq",
+    "name": "Fabio Carvalho",
+    "number": 14,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be60x0rk6rx065rlfwky5",
+    "name": "Mamadou Sangare",
+    "number": 18,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7be5um0rgyrx06o105ip5u",
+    "name": "El Hadji Malick Diouf",
+    "number": 25,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79j7d902rxrx065ewbq98i",
+    "name": "Kim Ji-Soo",
+    "number": 36,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7huw403tcvrx06zj6oxxm7",
+    "name": "Gustavo Nunes",
+    "number": 39,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr7fql7836ocrx06y54hikj4",
+    "name": "Kaye Furo",
+    "number": 47,
+    "position": "Forwards",
+    "ordinal": 0
+   }
+  ]
+ },
+ "stats": [
+  {
+   "label": "Corners",
+   "labelFa": "کرنر",
+   "home": "2",
+   "away": "9"
+  },
+  {
+   "label": "Throw In",
+   "labelFa": "Throw In",
+   "home": "15",
+   "away": "19"
+  },
+  {
+   "label": "Free Kick",
+   "labelFa": "Free Kick",
+   "home": "12",
+   "away": "12"
+  },
+  {
+   "label": "Goal Kick",
+   "labelFa": "Goal Kick",
+   "home": "10",
+   "away": "7"
+  },
+  {
+   "label": "Penalty",
+   "labelFa": "Penalty",
+   "home": "0",
+   "away": "1"
+  },
+  {
+   "label": "Substitution",
+   "labelFa": "Substitution",
+   "home": "4",
+   "away": "4"
+  },
+  {
+   "label": "Attacks",
+   "labelFa": "Attacks",
+   "home": "78",
+   "away": "97"
+  },
+  {
+   "label": "Dangerous Attacks",
+   "labelFa": "Dangerous Attacks",
+   "home": "30",
+   "away": "74"
+  }
+ ],
+ "h2h": []
+}

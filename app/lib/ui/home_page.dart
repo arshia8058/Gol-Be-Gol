@@ -8,8 +8,12 @@ import '../data/api.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../data/widget_sync.dart';
+import 'compare_page.dart';
 import 'league_page.dart';
+import 'lineup_builder_page.dart';
 import 'match_page.dart';
+import 'profile_page.dart';
+import 'settings_page.dart';
 import 'widgets.dart';
 
 /// Home: live matches, favorites, date strip, league filter, grouped
@@ -123,16 +127,16 @@ class _HomePageState extends State<HomePage> {
         title: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: GColors.green,
-                borderRadius: BorderRadius.circular(10),
+                color: context.accentFill,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.sports_soccer_rounded,
-                color: Colors.white,
-                size: 20,
+                color: context.onAccentFill,
+                size: 21,
               ),
             ),
             const SizedBox(width: 10),
@@ -161,9 +165,21 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
+          _connectionChip(context),
+          IconButton(
+            tooltip: s.settings,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+          ),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 12),
-            child: _connectionChip(context),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const ProfilePage())),
+              child: const ProfileAvatar(size: 36),
+            ),
           ),
         ],
       ),
@@ -180,6 +196,79 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _toolsRow(BuildContext context) {
+    final s = context.app.s;
+    final tools = <(IconData, String, Widget)>[
+      (
+        Icons.dashboard_customize_outlined,
+        s.lineupBuilder,
+        const LineupBuilderPage(),
+      ),
+      (Icons.compare_arrows_rounded, s.comparePlayers, const ComparePage()),
+      (Icons.person_outline_rounded, s.profile, const ProfilePage()),
+      (Icons.settings_outlined, s.settings, const SettingsPage()),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(title: s.tools),
+        Row(
+          children: [
+            for (var i = 0; i < tools.length; i++) ...[
+              Expanded(
+                child: Appear(
+                  index: i,
+                  child: Card(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => tools[i].$3)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 4,
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: context.greenSoft,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                tools[i].$1,
+                                color: context.accentText,
+                                size: 21,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              tools[i].$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (i != tools.length - 1) const SizedBox(width: 10),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
@@ -366,8 +455,10 @@ class _HomePageState extends State<HomePage> {
 
     if (_groups.isEmpty && _live.isEmpty) {
       return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          const SizedBox(height: 80),
+          _toolsRow(context),
+          const SizedBox(height: 60),
           EmptyState(
             icon: _online
                 ? Icons.sports_soccer_outlined
@@ -384,6 +475,7 @@ class _HomePageState extends State<HomePage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
       children: [
+        _toolsRow(context),
         if (_isToday && _live.isNotEmpty) ...[
           SectionTitle(
             title: s.liveNow,

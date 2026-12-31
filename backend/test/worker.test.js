@@ -35,6 +35,9 @@ function mockUpstream(overrides = {}) {
     upstreamCalls.push({ url: String(url), auth: init.headers?.Authorization });
     for (const [needle, reply] of Object.entries(overrides)) {
       if (String(url).includes(needle)) {
+        if (reply && typeof reply === 'object' && '__text' in reply) {
+          return new Response(reply.__text, { headers: { 'Content-Type': 'application/rss+xml' } });
+        }
         if (reply && typeof reply === 'object' && 'status' in reply) {
           return new Response(JSON.stringify({ success: false }), { status: reply.status });
         }
@@ -295,8 +298,8 @@ test('cache hit avoids a second upstream call (in-memory fallback)', async () =>
   const afterFirst = upstreamCalls.filter((c) => c.url.includes('/standings/')).length;
   await get('/v1/standings?leagueId=fake-iran-league-id');
   const afterSecond = upstreamCalls.filter((c) => c.url.includes('/standings/')).length;
-  assert.equal(afterFirst, 1);
-  assert.equal(afterSecond, 1);
+  assert.equal(afterFirst, 3); // standings + form + zones
+  assert.equal(afterSecond, 3); // all served from cache
 });
 
 test('cache uses Cache API when available (caches.default)', async () => {
@@ -313,8 +316,8 @@ test('cache uses Cache API when available (caches.default)', async () => {
     },
   };
   await get('/v1/standings?leagueId=fake-iran-league-id');
-  assert.equal(store.size, 1);
-  assert.match([...store.keys()][0], /api\.goal-api\.com\/v1\/standings\/fake-iran-league-id/);
+  assert.equal(store.size, 3); // standings + form + zones
+  assert.ok([...store.keys()].some((k) => /api\.goal-api\.com\/v1\/standings\/fake-iran-league-id$/.test(k)));
   // Simulate a fresh isolate: memory cleared, Cache API still holds it.
   _resetForTests();
   const before = upstreamCalls.length;
@@ -560,4 +563,356 @@ test('FCM send path: JWT signed with fake key, OAuth + topic sends mocked (no re
   assert.equal(body.sent, 3);
   assert.deepEqual(sent.map((m) => m.body.message.topic), ['match_m1', `team_${ARSENAL}`, 'team_chelsea-id']);
   assert.ok(sent.every((m) => m.auth === 'Bearer ' + 'fake-access-token'));
+});
+
+// --- v2: player / top / news / fantasy / h2h / coach / commentary ----------
+// Fixtures: fixtures/v2.json (doc-derived from OpenAPI) + fixtures-real/
+// (real backend responses captured 2026-12-31, trimmed).
+import {
+  normalizeH2h, normalizeCommentary, normalizePlayerDetail, normalizeTopPlayers,
+  normalizeCoach, parseRss, isTransferNews, fantasyPrice, sideFromLineups,
+} from '../src/index.js';
+
+const v2 = fixture('v2.json');
+const realFixture = (name) => JSON.parse(
+  readFileSync(new URL(`./fixtures-real/${name}`, import.meta.url), 'utf8'),
+);
+
+test('real fixtures-real samples parse and carry the ids v2 probing uses', () => {
+  const search = realFixture('real-search-salah.json');
+  assert.equal(search.players[0].name, 'Mohamed Salah');
+  assert.ok(search.players[0].id);
+  const match = realFixture('real-match-epl-finished.json');
+  assert.equal(match.lineups.home.length, 11);
+  assert.ok(match.lineups.home[0].id);
+  // Pre-v2 capture: h2h was [] (the bug) and subs had side unknown.
+  assert.deepEqual(match.h2h, []);
+  assert.ok(match.events.some((e) => e.type === 'sub' && e.side === 'unknown'));
+  const team = realFixture('real-team-arsenal.json');
+  assert.ok(team.players[0].id && team.team.id);
+});
+
+test('normalizeH2h: directMatches RawMatch snake_case, current match excluded', () => {
+  const match = normalizeMatch(matchFx.fixture.data);
+  const h2h = normalizeH2h(v2.h2h.data, match);
+  assert.equal(h2h.length, 1);
+  assert.equal(h2h[0].id, 'fake-match-h2h-old');
+  assert.equal(h2h[0].home.name, 'Esteghlal');
+  assert.equal(h2h[0].home.id, 'fake-esteghlal-id'); // from team2Id mapping
+  assert.equal(h2h[0].away.id, 'fake-persepolis-id');
+  assert.equal(h2h[0].home.nameFa, 'استقلال');
+  assert.equal(h2h[0].status, 'finished');
+  assert.equal(h2h[0].homeScore, 0);
+  assert.equal(h2h[0].kickoffUtc, '2026-04-10T13:00:00.000Z');
+  assert.equal(h2h[0].leagueNameFa, 'لیگ برتر خلیج فارس');
+  assert.deepEqual(normalizeH2h(null, match), []);
+  // Legacy plain-array Fixture shape still works.
+  const legacy = normalizeH2h([matchFx.fixture.data], null);
+  assert.equal(legacy[0].id, 'fake-match-iran-1');
+});
+
+test('lineups v2: player image/id, coach names; rating null when absent', () => {
+  const lineups = normalizeLineups(v2.lineupsV2.data, null);
+  assert.equal(lineups.home[0].id, 'fake-home-gk');
+  assert.equal(lineups.home[0].image, 'https://media.example/players/home-gk.jpg');
+  assert.equal(lineups.home[0].rating, null); // not in LineupEntry schema
+  assert.equal(lineups.homeCoach.name, 'Home Coach');
+  assert.equal(lineups.homeCoach.image, 'https://media.example/coaches/home.jpg');
+  assert.equal(lineups.awayCoach.name, 'Away Coach');
+  assert.equal(lineups.awayCoach.image, null);
+});
+
+test('substitution side inferred from lineups (initial + surname)', () => {
+  const lineups = normalizeLineups(v2.lineupsV2.data, null);
+  assert.equal(sideFromLineups(['E. Simms'], lineups), 'home');
+  assert.equal(sideFromLineups(['D. Ouattara', 'J. Anthony'], lineups), 'away');
+  assert.equal(sideFromLineups(['Nobody Here'], lineups), 'unknown');
+  const events = normalizeEvents({
+    substitutions: [
+      { time: '66', substitution: 'Y. Gboho | E. Simms' },
+      { time: '73', substitution: 'J. Anthony | D. Ouattara' },
+    ],
+  }, null, lineups);
+  assert.deepEqual(events.map((e) => e.side), ['home', 'away']);
+});
+
+test('normalizeCommentary: mm:ss kept verbatim, sorted, empties dropped', () => {
+  const c = normalizeCommentary(v2.commentary.data);
+  assert.deepEqual(c.map((x) => x.time), ['04:31', '45:12', '90:05']);
+  assert.equal(c[0].text, 'Early chance for the hosts.');
+  assert.deepEqual(normalizeCommentary(null), []);
+  assert.deepEqual(normalizeCommentary([]), []);
+});
+
+test('normalizePlayerDetail: info + grouped stats, N/A -> null', () => {
+  const { player, statistics } = normalizePlayerDetail(v2.player.data, v2.playerStatistics.data, 'x');
+  assert.equal(player.name, 'Mohamed Salah');
+  assert.equal(player.image, 'https://media.example/players/salah.jpg');
+  assert.equal(player.team.nameFa, 'لیورپول');
+  assert.equal(player.nationality, 'Egypt');
+  assert.equal(player.position, 'Forwards');
+  assert.equal(player.number, 11);
+  assert.equal(player.dob, '1992-06-15');
+  assert.equal(statistics.rating, 7.42);
+  assert.equal(statistics.goals, 12);
+  assert.equal(statistics.assists, 8);
+  assert.equal(statistics.appearances, 18);
+  assert.equal(statistics.tackles, 9); // flat null -> defending group
+  assert.equal(statistics.keyPasses, 41);
+  assert.equal(statistics.passAccuracy, 78.5);
+  const na = normalizePlayerDetail(null, v2.playerStatisticsNA.data, 'y');
+  assert.equal(na.statistics.rating, null); // "N/A" is not 0
+  assert.equal(na.statistics.passAccuracy, null);
+  assert.equal(na.player.nationality, null);
+  assert.equal(na.player.id, 'y');
+});
+
+test('GET /v1/player aggregates info+statistics, cached; missing id 400', async () => {
+  mockUpstream({
+    '/players/fake-player-salah/statistics': v2.playerStatistics,
+    '/players/fake-player-salah': v2.player,
+  });
+  const res = await get('/v1/player?id=fake-player-salah');
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.player.name, 'Mohamed Salah');
+  assert.equal(body.statistics.rating, 7.42);
+  const calls = upstreamCalls.length;
+  await get('/v1/player?id=fake-player-salah');
+  assert.equal(upstreamCalls.length, calls); // 6h cache
+  assert.equal((await get('/v1/player')).status, 400);
+});
+
+test('GET /v1/players/top: global, league-filtered, bad stat 400', async () => {
+  mockUpstream({
+    '/players/top/rating': v2.topRating,
+    '/standings/fake-epl-id': v2.standingsV2,
+    '/standings/fake-epl-id/form': v2.standingsForm,
+    '/standings/fake-epl-id/zones': v2.standingsZones,
+  });
+  const global = await (await get('/v1/players/top?stat=rating')).json();
+  assert.equal(global.players.length, 2);
+  assert.equal(global.players[0].value, 7.42);
+  assert.equal(global.players[0].team.nameFa, 'لیورپول');
+  assert.equal(global.players[0].image, 'https://media.example/players/salah.jpg');
+  const league = await (await get('/v1/players/top?stat=rating&leagueId=fake-epl-id')).json();
+  assert.deepEqual(league.players.map((p) => p.name), ['Mohamed Salah']); // obscure filtered out
+  assert.equal(league.players[0].rank, 1);
+  assert.equal((await get('/v1/players/top?stat=xg')).status, 400);
+  assert.equal(normalizeTopPlayers(null, 'goals').length, 0);
+});
+
+test('standings rows: promotion label, zone, formGuide (no invented form string)', async () => {
+  mockUpstream({
+    '/standings/fake-epl-id/form': v2.standingsForm,
+    '/standings/fake-epl-id/zones': v2.standingsZones,
+    '/standings/fake-epl-id': v2.standingsV2,
+  });
+  const body = await (await get('/v1/standings?leagueId=fake-epl-id')).json();
+  assert.equal(body.rows[0].zone, 'european');
+  assert.match(body.rows[0].promotion, /Champions League/);
+  assert.equal(body.rows[0].form, null); // upstream gives counts, not sequence
+  assert.equal(body.rows[0].formGuide.won, 4);
+  assert.equal(body.rows[0].team.logo, 'https://media.example/liverpool.jpg');
+  assert.equal(body.rows[1].zone, 'relegation');
+});
+
+test('GET /v1/team includes coach; squad image/nationality passthrough', async () => {
+  mockUpstream({
+    [`/coaches/team/${ARSENAL}`]: v2.coach,
+    [`/teams/${ARSENAL}/players`]: { success: true, data: [
+      { id: 'p1', name: 'Bukayo Saka', type: 'Forwards', number: '7', age: '25', country: 'England', image: 'https://media.example/saka.jpg' },
+    ] },
+    [`/teams/${ARSENAL}`]: { success: true, data: { id: ARSENAL, name: 'Arsenal FC', country: 'England', badge: 'https://media.example/arsenal.jpg' } },
+  });
+  const body = await (await get(`/v1/team?id=${ARSENAL}`)).json();
+  assert.equal(body.coach.name, 'Mikel Arteta');
+  assert.equal(body.coach.nationality, 'Spain');
+  assert.equal(body.team.coach.name, 'Mikel Arteta');
+  assert.equal(body.players[0].image, 'https://media.example/saka.jpg');
+  assert.equal(body.players[0].nationality, 'England');
+  assert.equal(normalizeCoach('Plain String Coach').name, 'Plain String Coach');
+  assert.equal(normalizeCoach([]), null);
+});
+
+test('GET /v1/match v2: commentary + coaches + h2h directMatches', async () => {
+  mockUpstream({
+    '/fixtures/fake-match-iran-1/commentary': v2.commentary,
+    '/fixtures/fake-match-iran-1/lineups': v2.lineupsV2,
+  });
+  const body = await (await get('/v1/match?id=fake-match-iran-1')).json();
+  assert.equal(body.commentary.length, 3);
+  assert.equal(body.lineups.homeCoach.name, 'Home Coach');
+  assert.deepEqual(body.h2h.map((m) => m.id), ['fake-match-h2h-old']);
+});
+
+const RSS = `<?xml version="1.0"?><rss version="2.0"><channel>
+<title>ESPN Soccer</title>
+<item><title><![CDATA[Arsenal agree deal to sign striker]]></title>
+<description>Arsenal have agreed a deal &amp; personal terms.</description>
+<link>https://www.espn.com/soccer/story/_/id/1</link>
+<pubDate>Wed, 31 Dec 2026 08:00:00 GMT</pubDate></item>
+<item><title>Liverpool win five-goal thriller</title>
+<description>A late winner settled it.</description>
+<link>https://www.espn.com/soccer/story/_/id/2</link>
+<pubDate>Wed, 31 Dec 2026 07:00:00 GMT</pubDate></item>
+</channel></rss>`;
+
+test('parseRss + transfer keyword filter (title only)', () => {
+  const items = parseRss(RSS);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].title, 'Arsenal agree deal to sign striker');
+  assert.equal(items[0].description, 'Arsenal have agreed a deal & personal terms.');
+  assert.equal(items[0].source, 'ESPN');
+  assert.equal(items[0].publishedAt, '2026-12-31T08:00:00.000Z');
+  assert.ok(isTransferNews(items[0].title));
+  assert.ok(!isTransferNews(items[1].title));
+  assert.deepEqual(parseRss('<html>not rss</html>'), []);
+});
+
+test('GET /v1/news: ESPN attribution, transfers filter, cache, no key needed', async () => {
+  mockUpstream({ 'espn.com/espn/rss/soccer/news': { __text: RSS } });
+  const res = await get('/v1/news', {}); // works without GOAL_API_KEY
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.source, 'ESPN');
+  assert.match(body.attribution, /ESPN/);
+  assert.equal(body.items.length, 2);
+  assert.equal(body.items[0].link, 'https://www.espn.com/soccer/story/_/id/1');
+  const transfers = await (await get('/v1/news?topic=transfers', {})).json();
+  assert.equal(transfers.kind, 'news-filtered');
+  assert.deepEqual(transfers.items.map((i) => i.title), ['Arsenal agree deal to sign striker']);
+  const espnCalls = upstreamCalls.filter((c) => c.url.includes('espn.com')).length;
+  assert.equal(espnCalls, 1); // second request served from 30m cache
+  assert.equal((await get('/v1/news?topic=weather', {})).status, 400);
+});
+
+test('GET /v1/news: ESPN failure -> graceful empty attributed list', async () => {
+  mockUpstream({ 'espn.com': { status: 503 } });
+  const res = await get('/v1/news', {});
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.items, []);
+  assert.equal(body.source, 'ESPN');
+});
+
+test('fantasyPrice: virtual formula, position base, clamp', () => {
+  assert.deepEqual(fantasyPrice({ position: 'Goalkeepers' }), { price: 4.0, priceBasis: 'position-base' });
+  const star = fantasyPrice({ position: 'Forwards', rating: 7.42, goals: 12, assists: 8 });
+  assert.equal(star.priceBasis, 'stats');
+  assert.ok(star.price > 8 && star.price <= 15);
+  assert.equal(fantasyPrice({ position: 'Forwards', rating: 10, goals: 40, assists: 30 }).price, 15);
+});
+
+test('GET /v1/fantasy/pool: virtual prices labeled, merged stats, 12h cache', async () => {
+  mockUpstream({
+    '/players/top/rating': v2.topRating,
+    '/players/top/goals': v2.topGoals,
+    '/players/top/assists': v2.topAssists,
+    '/standings/fake-epl-id/form': v2.standingsForm,
+    '/standings/fake-epl-id/zones': v2.standingsZones,
+    '/standings/fake-epl-id': v2.standingsV2,
+    // squad fallback for Liverpool/Bottom (pool < 15 from top lists)
+    '/teams/fake-liverpool-id/players': { success: true, data: [
+      { id: 'fake-gk-1', name: 'Pool Keeper', type: 'Goalkeepers', number: '1', image: null },
+    ] },
+    '/teams/fake-bottom-id/players': { success: true, data: [] },
+  });
+  const res = await get('/v1/fantasy/pool?leagueId=fake-epl-id');
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.match(body.meta.priceFormula, /virtual/);
+  assert.equal(body.meta.currency, 'virtual');
+  const salah = body.players.find((p) => p.name === 'Mohamed Salah');
+  assert.equal(salah.rating, 7.42);
+  assert.equal(salah.goals, 12);
+  assert.equal(salah.assists, 8);
+  assert.equal(salah.priceBasis, 'stats');
+  assert.ok(salah.price > 5.5);
+  const keeper = body.players.find((p) => p.name === 'Pool Keeper');
+  assert.equal(keeper.price, 4.0);
+  assert.equal(keeper.priceBasis, 'position-base');
+  assert.ok(!body.players.some((p) => p.name === 'Other League Star'));
+  const calls = upstreamCalls.length;
+  await get('/v1/fantasy/pool?leagueId=fake-epl-id');
+  assert.equal(upstreamCalls.length, calls); // whole pool cached 12h
+});
+
+test('search v2: dedupe teams/leagues/players, exact first, player fields', async () => {
+  mockUpstream({
+    '/leagues?search=arsenal': v2.searchDup.leagues,
+    '/teams?search=arsenal': v2.searchDup.teams,
+    '/players/search': v2.searchDup.players,
+  });
+  const body = await (await get('/v1/search?q=arsenal')).json();
+  assert.deepEqual(body.leagues.map((l) => l.id), ['lg1', 'lg3']); // dup Premier League removed
+  assert.equal(body.teams.length, 2); // Arsenal FC + Arsenal deduped, Women kept
+  assert.equal(body.teams[0].id, 'arsenal-main'); // exact + known + logo preferred
+  assert.equal(body.players.length, 1);
+  assert.equal(body.players[0].image, 'https://media.example/players/salah.jpg');
+  assert.equal(body.players[0].team.name, 'Liverpool');
+  assert.equal(body.players[0].position, 'Forwards');
+});
+
+test('GET /v1/version: apiVersion 2 + features, no key needed', async () => {
+  const res = await get('/v1/version', {});
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.apiVersion, 2);
+  assert.equal(body.configured, false);
+  assert.ok(body.features.includes('player'));
+  assert.ok(body.features.includes('news-espn-rss'));
+});
+
+// --- live-probe regressions (2026-12-31) -----------------------------------
+// Real shapes seen probing the deployed v2 Worker; ids/names below are the
+// real ones so the regression stays recognizable.
+
+test('search live-shape: Arsenal FC (country) beats duplicate Arsenal (logo, no country); players keep upstream order', async () => {
+  mockUpstream({
+    '/leagues?search=Arsenal': { success: true, data: [] },
+    '/teams?search=Arsenal': { success: true, data: [
+      { id: 'cmr7foowe2kf3rx06u6eu3rhl', name: 'Arsenal FC', badge: 'https://media.example/141_arsenal-fc.jpg', country: 'England' },
+      { id: 'cmwmn4blc6t2qod08efpbhkt2', name: 'Arsenal', badge: 'https://media.example/18233_arsenal.jpg' },
+      { id: 'arsenal-u21', name: 'Arsenal U21', country: 'England' },
+    ] },
+    '/players/search': { success: true, data: [
+      { id: 'salah-main', name: 'Mohamed Salah', type: 'Forwards', number: 10 },
+      { id: 'salah-obscure', name: 'Salah', type: 'Defenders' },
+    ] },
+  });
+  const body = await (await get('/v1/search?q=Arsenal')).json();
+  assert.equal(body.teams[0].id, 'cmr7foowe2kf3rx06u6eu3rhl');
+  assert.equal(body.teams[0].country, 'England');
+  assert.ok(!body.teams.some((t) => t.id === 'cmwmn4blc6t2qod08efpbhkt2'));
+  // Exact-name re-sorting buried Mohamed Salah under the obscure "Salah".
+  assert.deepEqual(body.players.map((p) => p.id), ['salah-main', 'salah-obscure']);
+});
+
+test('match live-shape: coach enriched from /coaches/team when lineups carry none', async () => {
+  mockUpstream({
+    '/fixtures/fake-match-iran-1/lineups': { success: true, data: {
+      homeFormation: '4-2-3-1', awayFormation: '4-3-3',
+      startingLineups: [], substitutes: [],
+    } },
+    '/coaches/team/fake-persepolis-id': { success: true, data: [{ id: 'c1', name: 'Home Coach Real' }] },
+    '/coaches/team/fake-esteghlal-id': { success: true, data: [{ id: 'c2', name: 'Away Coach Real' }] },
+  });
+  const body = await (await get('/v1/match?id=fake-match-iran-1')).json();
+  assert.equal(body.lineups.homeCoach.name, 'Home Coach Real');
+  assert.equal(body.lineups.awayCoach.name, 'Away Coach Real');
+});
+
+test('player detail live-shape: passesAccuracy count -> percent, placeholder minutes 0 ignored', () => {
+  const detail = normalizePlayerDetail(
+    { name: 'Mohamed Salah', minutes: 0, passes: 492, passesAccuracy: 384 },
+    { performance: { minutes: 1234, rating: 7.92 } },
+    'x',
+  );
+  assert.equal(detail.statistics.passes, 492);
+  assert.equal(detail.statistics.passAccuracy, 78);
+  assert.equal(detail.statistics.minutes, 1234);
+  // A true percent passes through; an impossible count becomes null.
+  assert.equal(normalizePlayerDetail({ passes: 100, passesAccuracy: 78.5 }, {}, 'x').statistics.passAccuracy, 78.5);
+  assert.equal(normalizePlayerDetail({ passes: 100, passesAccuracy: 384 }, {}, 'x').statistics.passAccuracy, null);
 });

@@ -1,0 +1,37 @@
+{
+ "leagues": [],
+ "teams": [
+  {
+   "id": "cmr7foowe2kf3rx06u6eu3rhl",
+   "name": "Arsenal FC",
+   "nameFa": "آرسنال",
+   "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+  },
+  {
+   "id": "cmu3h7loy8cuyob078jtcvwl7",
+   "name": "Arsenal",
+   "nameFa": "آرسنال",
+   "logo": null
+  },
+  {
+   "id": "cmwmn4blc6t2qod08efpbhkt2",
+   "name": "Arsenal",
+   "nameFa": "آرسنال",
+   "logo": "https://media.goal-api.com/badges/18233_arsenal.jpg"
+  }
+ ],
+ "players": [
+  {
+   "id": "cmr7m5ay85g91rx0680ahzy38",
+   "name": "Arsen Zakharyan"
+  },
+  {
+   "id": "cmr7be5cp0r7wrx06d0w73e05",
+   "name": "Arsene Kouassi"
+  },
+  {
+   "id": "cmr7bf5s3144zrx063ohahg9g",
+   "name": "Arsen Adamov"
+  }
+ ]
+}

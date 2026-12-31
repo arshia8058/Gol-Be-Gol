@@ -1,0 +1,311 @@
+{
+ "league": {
+  "id": "cmr77dvkr005nrx06lp7rvp49",
+  "key": "epl",
+  "name": "Premier League",
+  "nameFa": "لیگ برتر انگلیس",
+  "country": "England",
+  "logo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+ },
+ "standings": [
+  {
+   "position": 1,
+   "team": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال"
+   },
+   "played": 18,
+   "won": 12,
+   "drawn": 5,
+   "lost": 1,
+   "gf": 31,
+   "ga": 16,
+   "gd": 15,
+   "points": 41
+  },
+  {
+   "position": 2,
+   "team": {
+    "id": "cmr7fpx0e2ybgrx06dajtxqc1",
+    "name": "Manchester City",
+    "nameFa": "منچسترسیتی"
+   },
+   "played": 18,
+   "won": 10,
+   "drawn": 5,
+   "lost": 3,
+   "gf": 34,
+   "ga": 22,
+   "gd": 12,
+   "points": 35
+  },
+  {
+   "position": 3,
+   "team": {
+    "id": "cmr7hvawg3yvjrx06k5oxc15a",
+    "name": "Brighton & Hove Albion",
+    "nameFa": "Brighton & Hove Albion"
+   },
+   "played": 18,
+   "won": 10,
+   "drawn": 4,
+   "lost": 4,
+   "gf": 37,
+   "ga": 12,
+   "gd": 25,
+   "points": 34
+  },
+  {
+   "position": 4,
+   "team": {
+    "id": "cmr7hvad33yp7rx06q6tlbmde",
+    "name": "Liverpool",
+    "nameFa": "لیورپول"
+   },
+   "played": 18,
+   "won": 9,
+   "drawn": 6,
+   "lost": 3,
+   "gf": 29,
+   "ga": 19,
+   "gd": 10,
+   "points": 33
+  },
+  {
+   "position": 5,
+   "team": {
+    "id": "cmr7hvaub3ytrrx0630woiniv",
+    "name": "Leeds United",
+    "nameFa": "لیدز یونایتد"
+   },
+   "played": 18,
+   "won": 8,
+   "drawn": 6,
+   "lost": 4,
+   "gf": 27,
+   "ga": 14,
+   "gd": 13,
+   "points": 30
+  }
+ ],
+ "fixturesPast": [
+  {
+   "id": "cmu75jsg74cc4km083gbc49gu",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7hvawd3yvgrx06qjdxxr4v",
+    "name": "Aston Villa",
+    "nameFa": "استون ویلا",
+    "logo": "https://media.goal-api.com/badges/3088_aston-villa.jpg"
+   },
+   "away": {
+    "id": "cmr7hvad33yp7rx06q6tlbmde",
+    "name": "Liverpool",
+    "nameFa": "لیورپول",
+    "logo": "https://media.goal-api.com/badges/84_liverpool.jpg"
+   },
+   "homeScore": 2,
+   "awayScore": 5,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-30T20:15:00.000Z",
+   "venue": "Villa Park",
+   "referee": "A. Madley",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmu75jsg94cc6km082s4vbd3m",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7huvom3t6vrx06c9cpxs1a",
+    "name": "Ipswich Town",
+    "nameFa": "Ipswich Town",
+    "logo": "https://media.goal-api.com/badges/3121_ipswich-town.jpg"
+   },
+   "away": {
+    "id": "cmr7hvau13ytjrx06vg1zv4ib",
+    "name": "Chelsea",
+    "nameFa": "چلسی",
+    "logo": "https://media.goal-api.com/badges/88_chelsea.jpg"
+   },
+   "homeScore": 0,
+   "awayScore": 4,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-30T20:15:00.000Z",
+   "venue": "Portman Road",
+   "referee": "D. England",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmu75jsea4cbgkm08szin4sy3",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7huvou3t70rx060qqsehz2",
+    "name": "Coventry City",
+    "nameFa": "Coventry City",
+    "logo": "https://media.goal-api.com/badges/3094_coventry-city.jpg"
+   },
+   "away": {
+    "id": "cmr7hvaw93yvcrx06dt8w50gk",
+    "name": "Brentford",
+    "nameFa": "Brentford",
+    "logo": "https://media.goal-api.com/badges/3086_brentford.jpg"
+   },
+   "homeScore": 1,
+   "awayScore": 3,
+   "status": "finished",
+   "minute": null,
+   "period": "FINISHED",
+   "kickoffUtc": "2026-12-30T19:30:00.000Z",
+   "venue": "Coventry Building Society Arena",
+   "referee": "J. Smith",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  }
+ ],
+ "fixturesUpcoming": [
+  {
+   "id": "cmu75jtp74ctlkm08b95bw6ch",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7hvaub3ytrrx0630woiniv",
+    "name": "Leeds United",
+    "nameFa": "لیدز یونایتد",
+    "logo": "https://media.goal-api.com/badges/3103_leeds-united.jpg"
+   },
+   "away": {
+    "id": "cmr7hvaw43yv8rx0660amc6is",
+    "name": "Everton",
+    "nameFa": "اورتون",
+    "logo": "https://media.goal-api.com/badges/3073_everton.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-01T20:00:00.000Z",
+   "venue": "Elland Road",
+   "referee": "F. Hallam",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmu75ju1f4cwikm083wmf3uth",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7hvawg3yvjrx06k5oxc15a",
+    "name": "Brighton & Hove Albion",
+    "nameFa": "Brighton & Hove Albion",
+    "logo": "https://media.goal-api.com/badges/3079_brighton--hove-albion.jpg"
+   },
+   "away": {
+    "id": "cmr7fp1wp2n8yrx061vxmb1a5",
+    "name": "Manchester United",
+    "nameFa": "منچستریونایتد",
+    "logo": "https://media.goal-api.com/badges/102_manchester-united.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-02T12:30:00.000Z",
+   "venue": "Amex Stadium",
+   "referee": "P. Tierney",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  },
+  {
+   "id": "cmu75jv5g4dgckm083qphoc2z",
+   "leagueId": "cmr77dvkr005nrx06lp7rvp49",
+   "leagueName": "Premier League",
+   "leagueNameFa": "لیگ برتر انگلیس",
+   "country": "England",
+   "home": {
+    "id": "cmr7foowe2kf3rx06u6eu3rhl",
+    "name": "Arsenal FC",
+    "nameFa": "آرسنال",
+    "logo": "https://media.goal-api.com/badges/141_arsenal-fc.jpg"
+   },
+   "away": {
+    "id": "cmr7huvom3t6vrx06c9cpxs1a",
+    "name": "Ipswich Town",
+    "nameFa": "Ipswich Town",
+    "logo": "https://media.goal-api.com/badges/3121_ipswich-town.jpg"
+   },
+   "homeScore": null,
+   "awayScore": null,
+   "status": "scheduled",
+   "minute": null,
+   "period": "NOT_STARTED",
+   "kickoffUtc": "2027-01-02T15:00:00.000Z",
+   "venue": "Emirates Stadium",
+   "referee": "R. Jones",
+   "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/152_premier-league.png"
+  }
+ ],
+ "topScorers": [
+  {
+   "rank": 1,
+   "player": {
+    "id": null,
+    "name": "Erling Haaland"
+   },
+   "team": {
+    "id": null,
+    "name": "Manchester City",
+    "nameFa": "منچسترسیتی"
+   },
+   "goals": 16,
+   "assists": 0,
+   "penaltyGoals": 1
+  },
+  {
+   "rank": 2,
+   "player": {
+    "id": null,
+    "name": "Dominic Calvert-Lewin"
+   },
+   "team": {
+    "id": null,
+    "name": "Leeds United",
+    "nameFa": "لیدز یونایتد"
+   },
+   "goals": 11,
+   "assists": 0,
+   "penaltyGoals": 2
+  },
+  {
+   "rank": 3,
+   "player": {
+    "id": null,
+    "name": "Nicolas Jackson"
+   },
+   "team": {
+    "id": null,
+    "name": "Aston Villa",
+    "nameFa": "استون ویلا"
+   },
+   "goals": 10,
+   "assists": 0,
+   "penaltyGoals": 0
+  }
+ ]
+}

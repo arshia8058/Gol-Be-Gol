@@ -16,6 +16,7 @@ import '../data/models.dart';
 import '../data/notifications.dart';
 import '../data/store.dart';
 import 'league_page.dart';
+import 'player_page.dart';
 import 'team_page.dart';
 import 'widgets.dart';
 
@@ -63,18 +64,7 @@ class _MatchPageState extends State<MatchPage> {
         onMatch: (m) {
           if (!mounted) return;
           setState(() {
-            final d = _detail;
-            if (d != null) {
-              _detail = MatchDetail(
-                match: m,
-                events: d.events,
-                lineups: d.lineups,
-                stats: d.stats,
-                h2h: d.h2h,
-                venue: d.venue,
-                referee: d.referee,
-              );
-            }
+            _detail = _detail?.copyWith(match: m);
           });
           // Events/stats still need an occasional full refresh.
           _load(silent: true);
@@ -225,16 +215,20 @@ class _MatchPageState extends State<MatchPage> {
               actionLabel: s.retry,
               onAction: _load,
             )
-          : RefreshIndicator(
-              color: GColors.green,
-              onRefresh: () => _load(silent: true),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          : DefaultTabController(
+              length: 6,
+              child: Column(
                 children: [
-                  RepaintBoundary(key: _shareKey, child: _headerCard(context)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: RepaintBoundary(
+                      key: _shareKey,
+                      child: _headerCard(context),
+                    ),
+                  ),
                   if (_detail?.venue != null || _detail?.referee != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                       child: Wrap(
                         spacing: 16,
                         children: [
@@ -253,65 +247,172 @@ class _MatchPageState extends State<MatchPage> {
                         ],
                       ),
                     ),
-                  SectionTitle(title: s.events),
-                  _eventsCard(context),
-                  SectionTitle(title: s.lineups),
-                  _lineupsSection(context),
-                  SectionTitle(title: s.stats),
-                  _statsCard(context),
-                  if (_standings.isNotEmpty) ...[
-                    SectionTitle(
-                      title: s.table,
-                      trailing: TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => LeaguePage(
-                              league: LeagueRef(
-                                id: match.leagueId,
-                                name: match.leagueName,
-                                nameFa: match.leagueNameFa,
-                                country: match.country,
-                              ),
-                            ),
-                          ),
-                        ),
-                        child: Text(match.leagueDisplay(app.fa)),
-                      ),
-                    ),
-                    StandingsTable(
-                      rows: _standings,
-                      highlightTeamIds: {match.home.id, match.away.id},
-                      onTeamTap: _openTeam,
-                    ),
-                  ],
-                  SectionTitle(title: s.h2h),
-                  if (_detail == null || _detail!.h2h.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Text(
-                          s.noH2h,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: context.muted),
-                        ),
-                      ),
-                    )
-                  else
-                    for (final m in _detail!.h2h) ...[
-                      MatchCard(
-                        match: m,
-                        showLeague: true,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MatchPage(match: m),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                  TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    tabs: [
+                      Tab(text: s.overview),
+                      Tab(text: s.lineups),
+                      Tab(text: s.stats),
+                      Tab(text: s.timeline),
+                      Tab(text: s.h2h),
+                      Tab(text: s.table),
                     ],
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _tabList(context, [
+                          SectionTitle(title: s.events),
+                          _eventsCard(context),
+                          if ((_detail?.commentary ?? const []).isNotEmpty) ...[
+                            SectionTitle(title: s.commentary),
+                            _commentaryCard(context),
+                          ],
+                        ]),
+                        _tabList(context, [_lineupsSection(context)]),
+                        _tabList(context, [_statsCard(context)]),
+                        _tabList(context, [_eventsCard(context)]),
+                        _tabList(context, [_h2hSection(context)]),
+                        _tabList(context, [_tableSection(context)]),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _tabList(BuildContext context, List<Widget> children) {
+    return RefreshIndicator(
+      color: context.accentFill,
+      onRefresh: () => _load(silent: true),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+        children: children,
+      ),
+    );
+  }
+
+  Widget _commentaryCard(BuildContext context) {
+    final app = context.app;
+    final items = _detail?.commentary ?? const <CommentaryItem>[];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      child: Text(
+                        item.time == null
+                            ? ''
+                            : '${digits(item.time, fa: app.fa)}${app.s.minuteMark}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: context.accentText,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        item.text,
+                        style: const TextStyle(fontSize: 13.5, height: 1.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _h2hSection(BuildContext context) {
+    final app = context.app;
+    final s = app.s;
+    if (_detail == null || _detail!.h2h.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            s.noH2h,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.muted),
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (final m in _detail!.h2h) ...[
+          MatchCard(
+            match: m,
+            showLeague: true,
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => MatchPage(match: m))),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _tableSection(BuildContext context) {
+    final app = context.app;
+    final s = app.s;
+    final match = _match;
+    if (_standings.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            s.noStandings,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.muted),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LeaguePage(
+                  league: LeagueRef(
+                    id: match.leagueId,
+                    name: match.leagueName,
+                    nameFa: match.leagueNameFa,
+                    country: match.country,
+                  ),
+                ),
+              ),
+            ),
+            child: Text(match.leagueDisplay(app.fa)),
+          ),
+        ),
+        StandingsTable(
+          rows: _standings,
+          highlightTeamIds: {match.home.id, match.away.id},
+          onTeamTap: _openTeam,
+        ),
+      ],
     );
   }
 
@@ -565,8 +666,11 @@ class _MatchPageState extends State<MatchPage> {
 
   Widget _eventIcon(BuildContext context, MatchEvent e) {
     final (icon, color) = switch (e.type) {
-      'goal' => (Icons.sports_soccer_rounded, GColors.green),
-      'card' => (Icons.style_rounded, GColors.amber),
+      'goal' => (Icons.sports_soccer_rounded, context.accentText),
+      'card' => (
+        Icons.style_rounded,
+        e.isRedCard ? GColors.liveRed : GColors.amber,
+      ),
       'sub' => (Icons.swap_horiz_rounded, context.muted),
       _ => (Icons.circle_outlined, context.muted),
     };
@@ -610,6 +714,7 @@ class _MatchPageState extends State<MatchPage> {
                 lineups.home,
                 lineups.homeFormation,
                 lineups.homeSubs,
+                coach: _detail?.homeCoach ?? lineups.homeCoach,
               ),
             ),
             const SizedBox(width: 12),
@@ -620,6 +725,7 @@ class _MatchPageState extends State<MatchPage> {
                 lineups.away,
                 lineups.awayFormation,
                 lineups.awaySubs,
+                coach: _detail?.awayCoach ?? lineups.awayCoach,
               ),
             ),
           ],
@@ -633,33 +739,60 @@ class _MatchPageState extends State<MatchPage> {
     TeamRef team,
     List<LineupPlayer> players,
     String? formation,
-    List<LineupPlayer> subs,
-  ) {
+    List<LineupPlayer> subs, {
+    String? coach,
+  }) {
     final app = context.app;
-    Widget row(LineupPlayer p) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 26,
-            child: Text(
-              p.number == null ? '' : digits(p.number, fa: app.fa),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: context.accentText,
+    Widget row(LineupPlayer p) => InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: (p.id == null || p.id!.isEmpty)
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PlayerPage(
+                  player: PlayerRef(
+                    id: p.id!,
+                    name: p.name,
+                    nameFa: p.nameFa,
+                    image: p.image,
+                    position: p.position,
+                    number: p.number,
+                    rating: p.rating,
+                    teamId: team.id,
+                    teamName: team.name,
+                    teamNameFa: team.nameFa,
+                  ),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Text(
-              p.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            PlayerAvatar(name: p.display(app.fa), image: p.image, size: 28),
+            const SizedBox(width: 7),
+            SizedBox(
+              width: 22,
+              child: Text(
+                p.number == null ? '' : digits(p.number, fa: app.fa),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: context.accentText,
+                ),
+              ),
             ),
-          ),
-        ],
+            Expanded(
+              child: Text(
+                p.display(app.fa),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+            if (p.rating != null) RatingBadge(rating: p.rating!),
+          ],
+        ),
       ),
     );
     return Card(
@@ -672,6 +805,13 @@ class _MatchPageState extends State<MatchPage> {
               '${team.display(app.fa)}${formation == null ? '' : ' · ${digits(formation, fa: app.fa)}'}',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
+            if (coach != null) ...[
+              const SizedBox(height: 3),
+              Text(
+                '${app.s.coach}: $coach',
+                style: TextStyle(fontSize: 11.5, color: context.muted),
+              ),
+            ],
             const SizedBox(height: 8),
             for (final p in players) row(p),
             if (subs.isNotEmpty) ...[
@@ -924,40 +1064,99 @@ class _PitchView extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           for (final p in row)
-            SizedBox(
-              width: 64,
-              child: Column(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: home ? Colors.white : const Color(0xFF0B0F0C),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: home ? GColors.green : Colors.white,
-                        width: 1.6,
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: (p.id == null || p.id!.isEmpty)
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PlayerPage(
+                          player: PlayerRef(
+                            id: p.id!,
+                            name: p.name,
+                            nameFa: p.nameFa,
+                            image: p.image,
+                            position: p.position,
+                            number: p.number,
+                            rating: p.rating,
+                          ),
+                        ),
                       ),
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      p.number == null ? '' : digits(p.number, fa: app.fa),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: home ? const Color(0xFF14532D) : Colors.white,
-                      ),
+              child: SizedBox(
+                width: 64,
+                child: Column(
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: home
+                                ? Colors.white
+                                : const Color(0xFF0B0F0C),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: home ? GColors.green : Colors.white,
+                              width: 1.6,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child:
+                              (p.image != null && p.image!.startsWith('http'))
+                              ? ClipOval(
+                                  child: Image.network(
+                                    p.image!,
+                                    width: 30,
+                                    height: 30,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Text(
+                                      p.number == null
+                                          ? ''
+                                          : digits(p.number, fa: app.fa),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: home
+                                            ? const Color(0xFF14532D)
+                                            : Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  p.number == null
+                                      ? ''
+                                      : digits(p.number, fa: app.fa),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: home
+                                        ? const Color(0xFF14532D)
+                                        : Colors.white,
+                                  ),
+                                ),
+                        ),
+                        if (p.rating != null)
+                          PositionedDirectional(
+                            end: -10,
+                            top: -6,
+                            child: RatingBadge(rating: p.rating!),
+                          ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    p.name.split(' ').last,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ],
+                    const SizedBox(height: 3),
+                    Text(
+                      p.display(app.fa).split(' ').last,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 10),
+                    ),
+                  ],
+                ),
               ),
             ),
         ],

@@ -28,6 +28,22 @@ abstract final class PrefKeys {
   static const fixturesCachePrefix =
       'fixturesCache:'; // + yyyy-MM-dd -> raw JSON
   static const fixturesCacheAt = 'fixturesCacheAt:'; // + yyyy-MM-dd -> epoch ms
+  // v2 keys (new names; existing keys above are unchanged).
+  static const favPlayers = 'favPlayers'; // JSON list of PlayerRef
+  static const recentSearches = 'recentSearches'; // JSON list of strings
+  static const searchCache = 'searchCache'; // JSON map query -> results
+  static const newsCachePrefix = 'newsCache:'; // + topic -> raw JSON
+  static const newsCacheAt = 'newsCacheAt:'; // + topic -> epoch ms
+  static const notifRedCard = 'notifRedCard';
+  static const autoUpdateCheck = 'autoUpdateCheck';
+  static const lastUpdateCheck = 'lastUpdateCheck'; // epoch ms
+  static const profileName = 'profileName';
+  static const profileColor = 'profileColor'; // ARGB int
+  static const profileFavTeam = 'profileFavTeam'; // JSON TeamRef
+  static const profileFavPlayer = 'profileFavPlayer'; // JSON PlayerRef
+  static const fantasyStatePrefix = 'fantasyState:'; // + leagueId -> JSON
+  static const fantasyLeagueCode = 'fantasyLeagueCode';
+  static const lineupBuilder = 'lineupBuilder'; // JSON
 }
 
 /// App-wide state: settings, favorites, spoiler reveals. Persisted to
@@ -54,6 +70,14 @@ class AppState extends ChangeNotifier {
   bool spoilerFree = false;
   bool jalali = true;
   bool liveSocket = false;
+  bool notifRedCard = true;
+  bool autoUpdateCheck = true;
+
+  // Local profile (device-only, no account) -------------------------------
+  String profileName = '';
+  int profileColor = 0xFF00E65C;
+  TeamRef? profileFavTeam;
+  PlayerRef? profileFavPlayer;
 
   bool get fa => lang == 'fa';
   S get s => S.of(lang);
@@ -62,6 +86,8 @@ class AppState extends ChangeNotifier {
   // Favorites --------------------------------------------------------------
   final List<TeamRef> favTeams = [];
   final List<LeagueRef> favLeagues = [];
+  final List<PlayerRef> favPlayers = [];
+  final List<String> recentSearches = [];
 
   /// Matches the user asked to be notified about (full Match snapshots so the
   /// favorites screen and background worker work offline).
@@ -69,6 +95,7 @@ class AppState extends ChangeNotifier {
 
   bool isFavTeam(String id) => favTeams.any((t) => t.id == id);
   bool isFavLeague(String id) => favLeagues.any((l) => l.id == id);
+  bool isFavPlayer(String id) => favPlayers.any((p) => p.id == id);
   bool isNotifyMatch(String id) => notifyMatches.any((m) => m.id == id);
 
   // Spoiler-free -----------------------------------------------------------
@@ -99,6 +126,18 @@ class AppState extends ChangeNotifier {
     spoilerFree = _prefs.getBool(PrefKeys.spoilerFree) ?? false;
     jalali = _prefs.getBool(PrefKeys.jalali) ?? true;
     liveSocket = _prefs.getBool(PrefKeys.liveSocket) ?? false;
+    notifRedCard = _prefs.getBool(PrefKeys.notifRedCard) ?? true;
+    autoUpdateCheck = _prefs.getBool(PrefKeys.autoUpdateCheck) ?? true;
+    profileName = _prefs.getString(PrefKeys.profileName) ?? '';
+    profileColor = _prefs.getInt(PrefKeys.profileColor) ?? 0xFF00E65C;
+    profileFavTeam = _decodeOne(PrefKeys.profileFavTeam, TeamRef.fromJson);
+    profileFavPlayer = _decodeOne(
+      PrefKeys.profileFavPlayer,
+      PlayerRef.fromJson,
+    );
+    recentSearches
+      ..clear()
+      ..addAll(_decodeStrings(PrefKeys.recentSearches));
 
     favTeams
       ..clear()
@@ -109,6 +148,33 @@ class AppState extends ChangeNotifier {
     notifyMatches
       ..clear()
       ..addAll(_decodeList(PrefKeys.notifyMatches, Match.fromJson));
+    favPlayers
+      ..clear()
+      ..addAll(_decodeList(PrefKeys.favPlayers, PlayerRef.fromJson));
+  }
+
+  T? _decodeOne<T>(String key, T Function(Map<String, dynamic>) fromJson) {
+    try {
+      final raw = _prefs.getString(key);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      return decoded is Map
+          ? fromJson(Map<String, dynamic>.from(decoded))
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<String> _decodeStrings(String key) {
+    try {
+      final raw = _prefs.getString(key);
+      if (raw == null || raw.isEmpty) return const [];
+      final list = jsonDecode(raw);
+      return list is List ? [for (final e in list) '$e'] : const [];
+    } catch (_) {
+      return const [];
+    }
   }
 
   List<T> _decodeList<T>(
@@ -142,6 +208,10 @@ class AppState extends ChangeNotifier {
       PrefKeys.notifyMatches,
       jsonEncode([for (final m in notifyMatches) m.toJson()]),
     );
+    await _prefs.setString(
+      PrefKeys.favPlayers,
+      jsonEncode([for (final p in favPlayers) p.toJson()]),
+    );
   }
 
   // Mutations --------------------------------------------------------------
@@ -162,6 +232,7 @@ class AppState extends ChangeNotifier {
     bool? goal,
     bool? kickoff,
     bool? fulltime,
+    bool? redCard,
   }) async {
     if (enabled != null) {
       notifEnabled = enabled;
@@ -178,6 +249,10 @@ class AppState extends ChangeNotifier {
     if (fulltime != null) {
       notifFulltime = fulltime;
       await _prefs.setBool(PrefKeys.notifFulltime, fulltime);
+    }
+    if (redCard != null) {
+      notifRedCard = redCard;
+      await _prefs.setBool(PrefKeys.notifRedCard, redCard);
     }
     notifyListeners();
   }
@@ -231,6 +306,137 @@ class AppState extends ChangeNotifier {
     }
     await _saveFavorites();
     notifyListeners();
+  }
+
+  Future<void> toggleFavPlayer(PlayerRef player) async {
+    if (isFavPlayer(player.id)) {
+      favPlayers.removeWhere((p) => p.id == player.id);
+    } else {
+      favPlayers.add(player);
+    }
+    await _saveFavorites();
+    notifyListeners();
+  }
+
+  Future<void> setAutoUpdateCheck(bool v) async {
+    autoUpdateCheck = v;
+    await _prefs.setBool(PrefKeys.autoUpdateCheck, v);
+    notifyListeners();
+  }
+
+  Future<void> setProfile({
+    String? name,
+    int? color,
+    TeamRef? favTeam,
+    bool clearFavTeam = false,
+    PlayerRef? favPlayer,
+    bool clearFavPlayer = false,
+  }) async {
+    if (name != null) {
+      profileName = name;
+      await _prefs.setString(PrefKeys.profileName, name);
+    }
+    if (color != null) {
+      profileColor = color;
+      await _prefs.setInt(PrefKeys.profileColor, color);
+    }
+    if (clearFavTeam) {
+      profileFavTeam = null;
+      await _prefs.remove(PrefKeys.profileFavTeam);
+    } else if (favTeam != null) {
+      profileFavTeam = favTeam;
+      await _prefs.setString(
+        PrefKeys.profileFavTeam,
+        jsonEncode(favTeam.toJson()),
+      );
+    }
+    if (clearFavPlayer) {
+      profileFavPlayer = null;
+      await _prefs.remove(PrefKeys.profileFavPlayer);
+    } else if (favPlayer != null) {
+      profileFavPlayer = favPlayer;
+      await _prefs.setString(
+        PrefKeys.profileFavPlayer,
+        jsonEncode(favPlayer.toJson()),
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Records a search term (most recent first, max 12, de-duplicated).
+  Future<void> addRecentSearch(String query) async {
+    final q = query.trim();
+    if (q.length < 2) return;
+    recentSearches
+      ..removeWhere((r) => r.toLowerCase() == q.toLowerCase())
+      ..insert(0, q);
+    if (recentSearches.length > 12) {
+      recentSearches.removeRange(12, recentSearches.length);
+    }
+    await _prefs.setString(PrefKeys.recentSearches, jsonEncode(recentSearches));
+    notifyListeners();
+  }
+
+  Future<void> clearRecentSearches() async {
+    recentSearches.clear();
+    await _prefs.remove(PrefKeys.recentSearches);
+    notifyListeners();
+  }
+
+  /// Cached search results by normalized query (offline / instant repeat).
+  Future<void> cacheSearch(String query, SearchResults results) async {
+    try {
+      final raw = _prefs.getString(PrefKeys.searchCache);
+      final map = raw == null
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      map[query] = results.toJson();
+      // Keep the cache small: drop oldest entries beyond 20.
+      while (map.length > 20) {
+        map.remove(map.keys.first);
+      }
+      await _prefs.setString(PrefKeys.searchCache, jsonEncode(map));
+    } catch (_) {}
+  }
+
+  SearchResults? cachedSearch(String query) {
+    try {
+      final raw = _prefs.getString(PrefKeys.searchCache);
+      if (raw == null) return null;
+      final map = jsonDecode(raw);
+      if (map is! Map) return null;
+      final entry = map[query];
+      return entry is Map
+          ? SearchResults.fromJson(Map<String, dynamic>.from(entry))
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Names from cached searches, for autocomplete suggestions.
+  List<String> cachedSearchNames() {
+    try {
+      final raw = _prefs.getString(PrefKeys.searchCache);
+      if (raw == null) return const [];
+      final map = jsonDecode(raw);
+      if (map is! Map) return const [];
+      final names = <String>[];
+      for (final entry in map.values) {
+        if (entry is! Map) continue;
+        final results = SearchResults.fromJson(
+          Map<String, dynamic>.from(entry),
+        );
+        names.addAll([
+          for (final t in results.teams) t.display(fa),
+          for (final p in results.players) p.display(fa),
+          for (final l in results.leagues) l.display(fa),
+        ]);
+      }
+      return names;
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Adds/removes a match from the notification list. Returns the new state.
@@ -309,6 +515,41 @@ class FixturesCache {
       ];
       final at = _prefs.getInt('${PrefKeys.fixturesCacheAt}$date') ?? 0;
       return (groups: groups, savedAt: DateTime.fromMillisecondsSinceEpoch(at));
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Offline news cache: last successful feed per topic, raw JSON.
+class NewsCache {
+  NewsCache(this._prefs);
+  final SharedPreferences _prefs;
+
+  static Future<NewsCache> load() async =>
+      NewsCache(await SharedPreferences.getInstance());
+
+  Future<void> save(String topic, NewsFeed feed) async {
+    await _prefs.setString(
+      '${PrefKeys.newsCachePrefix}$topic',
+      jsonEncode(feed.toJson()),
+    );
+    await _prefs.setInt(
+      '${PrefKeys.newsCacheAt}$topic',
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  ({NewsFeed feed, DateTime savedAt})? read(String topic) {
+    try {
+      final raw = _prefs.getString('${PrefKeys.newsCachePrefix}$topic');
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final at = _prefs.getInt('${PrefKeys.newsCacheAt}$topic') ?? 0;
+      return (
+        feed: NewsFeed.fromJson(j),
+        savedAt: DateTime.fromMillisecondsSinceEpoch(at),
+      );
     } catch (_) {
       return null;
     }

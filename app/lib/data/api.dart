@@ -135,6 +135,29 @@ class Api {
     return TeamDetail.fromJson(j);
   }
 
+  /// Player detail (v2 endpoint; statistics may be null).
+  Future<PlayerDetail> player(String id) async {
+    final j = await _get('/v1/player?id=${Uri.encodeQueryComponent(id)}');
+    return PlayerDetail.fromJson(j);
+  }
+
+  /// News feed; [topic] e.g. 'transfers'. Source is attributed by backend.
+  Future<NewsFeed> news({String? topic}) async {
+    final q = topic == null || topic.isEmpty
+        ? ''
+        : '?topic=${Uri.encodeQueryComponent(topic)}';
+    final j = await _get('/v1/news$q');
+    return NewsFeed.fromJson(j);
+  }
+
+  /// Fantasy player pool for a league (virtual prices).
+  Future<FantasyPool> fantasyPool(String leagueId) async {
+    final j = await _get(
+      '/v1/fantasy/pool?leagueId=${Uri.encodeQueryComponent(leagueId)}',
+    );
+    return FantasyPool.fromJson(j);
+  }
+
   /// Short-lived token for the optional live WebSocket.
   Future<({String token, int expiresIn})> wsToken() async {
     final uri = Uri.parse('$base/v1/ws-token');

@@ -6,12 +6,53 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/notifications.dart';
 import '../data/store.dart';
+import '../data/updater.dart';
+import 'compare_page.dart';
+import 'lineup_builder_page.dart';
+import 'profile_page.dart';
+import 'update_dialog.dart';
 import 'widgets.dart';
 
 /// Settings: language, theme, notifications, timezone, text size,
 /// spoiler-free, calendar, live socket, about.
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  String _version = '';
+  bool _checkingUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    updater.currentVersion().then((v) {
+      if (mounted) setState(() => _version = v);
+    });
+  }
+
+  Future<void> _checkUpdates() async {
+    final app = context.app;
+    setState(() => _checkingUpdate = true);
+    try {
+      final release = await updater.check();
+      if (!mounted) return;
+      if (release == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(app.s.upToDate)));
+      } else {
+        await showUpdateDialog(context, release);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(app.s.updateCheckFailed)));
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +63,46 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          _group(context, s.profile, [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const ProfileAvatar(size: 44),
+              title: Text(
+                app.profileName.trim().isEmpty
+                    ? s.localProfile
+                    : app.profileName.trim(),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(s.localProfileNote),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const ProfilePage())),
+            ),
+            const Divider(height: 20),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.dashboard_customize_outlined,
+                color: context.accentText,
+              ),
+              title: Text(s.lineupBuilder),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LineupBuilderPage()),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.compare_arrows_rounded,
+                color: context.accentText,
+              ),
+              title: Text(s.comparePlayers),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const ComparePage())),
+            ),
+          ]),
           _group(context, s.language, [
             _segmented<String>(
               context,
@@ -75,6 +156,14 @@ class SettingsPage extends StatelessWidget {
                   ? (v) => app.setNotif(fulltime: v)
                   : null,
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.notifRedCard),
+              value: app.notifRedCard,
+              onChanged: app.notifEnabled
+                  ? (v) => app.setNotif(redCard: v)
+                  : null,
+            ),
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
@@ -107,7 +196,7 @@ class SettingsPage extends StatelessWidget {
                     min: 0.85,
                     max: 1.3,
                     divisions: 9,
-                    activeColor: GColors.green,
+                    activeColor: context.accentFill,
                     label: '${(app.textScale * 100).round()}%',
                     onChanged: (v) => app.setTextScale(v),
                   ),
@@ -147,6 +236,26 @@ class SettingsPage extends StatelessWidget {
               onChanged: (v) => app.setLiveSocket(v),
             ),
           ]),
+          _group(context, s.checkUpdates, [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.autoUpdateCheck),
+              value: app.autoUpdateCheck,
+              onChanged: app.setAutoUpdateCheck,
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _checkingUpdate ? null : _checkUpdates,
+              icon: _checkingUpdate
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.system_update_rounded),
+              label: Text(s.checkUpdates),
+            ),
+          ]),
           SectionTitle(title: s.about),
           Card(
             child: Padding(
@@ -163,9 +272,9 @@ class SettingsPage extends StatelessWidget {
                           color: GColors.green,
                           borderRadius: BorderRadius.circular(13),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.sports_soccer_rounded,
-                          color: Colors.white,
+                          color: context.onAccentFill,
                           size: 24,
                         ),
                       ),
@@ -181,7 +290,7 @@ class SettingsPage extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${s.version} ${digits('1.0.0', fa: app.fa)}',
+                            '${s.version} ${digits(_version, fa: app.fa)}',
                             style: TextStyle(
                               fontSize: 12,
                               color: context.muted,
@@ -241,12 +350,13 @@ class SettingsPage extends StatelessWidget {
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? GColors.green
+              ? context.accentFill
               : context.surface2,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? Colors.white : null,
+          (states) => states.contains(WidgetState.selected)
+              ? context.onAccentFill
+              : null,
         ),
         side: WidgetStatePropertyAll(BorderSide(color: context.border)),
       ),

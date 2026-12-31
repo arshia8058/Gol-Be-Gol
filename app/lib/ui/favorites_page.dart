@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../data/store.dart';
 import 'league_page.dart';
 import 'match_page.dart';
+import 'player_page.dart';
 import 'team_page.dart';
 import 'widgets.dart';
 
@@ -18,6 +19,7 @@ class FavoritesPage extends StatelessWidget {
     final empty =
         app.favTeams.isEmpty &&
         app.favLeagues.isEmpty &&
+        app.favPlayers.isEmpty &&
         app.notifyMatches.isEmpty;
     return Scaffold(
       appBar: AppBar(title: Text(s.favorites)),
@@ -76,6 +78,50 @@ class FavoritesPage extends StatelessWidget {
                             ),
                           ),
                           if (i != app.favTeams.length - 1)
+                            const Divider(indent: 16, endIndent: 16),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                if (app.favPlayers.isNotEmpty) ...[
+                  SectionTitle(title: s.favPlayers),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < app.favPlayers.length; i++) ...[
+                          ListTile(
+                            leading: PlayerAvatar(
+                              name: app.favPlayers[i].display(app.fa),
+                              image: app.favPlayers[i].image,
+                            ),
+                            title: Text(
+                              app.favPlayers[i].display(app.fa),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle:
+                                app.favPlayers[i].teamDisplay(app.fa) == null
+                                ? null
+                                : Text(app.favPlayers[i].teamDisplay(app.fa)!),
+                            trailing: IconButton(
+                              tooltip: s.remove,
+                              icon: const Icon(
+                                Icons.star_rounded,
+                                color: GColors.amber,
+                              ),
+                              onPressed: () =>
+                                  app.toggleFavPlayer(app.favPlayers[i]),
+                            ),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    PlayerPage(player: app.favPlayers[i]),
+                              ),
+                            ),
+                          ),
+                          if (i != app.favPlayers.length - 1)
                             const Divider(indent: 16, endIndent: 16),
                         ],
                       ],

@@ -1,17 +1,17 @@
-# gol_be_gol
+# گل‌به‌گل — اپ Flutter / Gol-Be-Gol Flutter app
 
-A new Flutter project.
+اپ اندروید فارسی/انگلیسی نتایج زنده فوتبال. مستندات کامل معماری و
+قابلیت‌ها در `NOTES.md` (همین پوشه) و README ریشه پروژه است.
 
-## Getting Started
+Persian/English Android live-scores app. Full architecture and feature
+notes live in `NOTES.md` (this folder) and the project root README.
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+نسخه / Version: `2.0.0+2` (در `pubspec.yaml`؛ برنامه نسخه را با
+`package_info_plus` از خود بسته می‌خواند).

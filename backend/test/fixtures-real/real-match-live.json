@@ -1,0 +1,403 @@
+{
+ "match": {
+  "id": "cmu75jt3s4cmkkm08imb5cgg2",
+  "leagueId": "cmr77dvgx000frx0621wwabup",
+  "leagueName": "A-League Men",
+  "leagueNameFa": "A-League Men",
+  "country": "Australia",
+  "home": {
+   "id": "cmr79kq8h0muzrx06wb5qbftq",
+   "name": "Central Coast Mariners",
+   "nameFa": "Central Coast Mariners",
+   "logo": "https://media.goal-api.com/badges/1050_central-coast-mariners.jpg"
+  },
+  "away": {
+   "id": "cmr79kq8e0muxrx065iu7fej5",
+   "name": "Melbourne City FC",
+   "nameFa": "Melbourne City FC",
+   "logo": "https://media.goal-api.com/badges/401_melbourne-city-fc.jpg"
+  },
+  "homeScore": 1,
+  "awayScore": 3,
+  "status": "live",
+  "minute": "66",
+  "period": "SECOND_HALF",
+  "kickoffUtc": "2026-12-31T08:00:00.000Z",
+  "venue": null,
+  "referee": "Eric Saba, Australia",
+  "leagueLogo": "https://media.goal-api.com/badges/logo_leagues/49_a-league-men.png"
+ },
+ "events": [
+  {
+   "minute": "8",
+   "type": "card",
+   "side": "home",
+   "title": "O. Lavale",
+   "detail": "کارت زرد"
+  },
+  {
+   "minute": "8",
+   "type": "card",
+   "side": "away",
+   "title": "H. Delbridge",
+   "detail": "کارت زرد"
+  },
+  {
+   "minute": "11",
+   "type": "sub",
+   "side": "unknown",
+   "title": "A. Lopane",
+   "detail": "به جای E. Marcondes"
+  },
+  {
+   "minute": "14",
+   "type": "goal",
+   "side": "away",
+   "title": "J. Cascante",
+   "detail": "گل · پاس گل: A. Behich · 0 - 1"
+  },
+  {
+   "minute": "41",
+   "type": "goal",
+   "side": "away",
+   "title": "K. Rahmani",
+   "detail": "گل · 0 - 2"
+  },
+  {
+   "minute": "46",
+   "type": "sub",
+   "side": "unknown",
+   "title": "O. O'Carroll",
+   "detail": "به جای A. De Lima"
+  },
+  {
+   "minute": "46",
+   "type": "sub",
+   "side": "unknown",
+   "title": "A. Bolton",
+   "detail": "به جای A. Auglah"
+  },
+  {
+   "minute": "54",
+   "type": "goal",
+   "side": "away",
+   "title": "R. Ballah",
+   "detail": "گل · پاس گل: N. Atkinson · 0 - 3"
+  }
+ ],
+ "lineups": {
+  "homeFormation": "4-2-3-1",
+  "awayFormation": "4-2-3-1",
+  "home": [
+   {
+    "id": "cmr79kshq0no6rx06mcpy9pv7",
+    "name": "Andrew Redmayne",
+    "number": 30,
+    "position": "Goalkeepers",
+    "ordinal": 1
+   },
+   {
+    "id": "cmr79ksjm0np6rx06pkww7fgh",
+    "name": "Storm Roux",
+    "number": 15,
+    "position": "Defenders",
+    "ordinal": 2
+   },
+   {
+    "id": "cmr79kshz0nocrx06hec0cvb3",
+    "name": "Diesel Herrington",
+    "number": 3,
+    "position": "Defenders",
+    "ordinal": 3
+   },
+   {
+    "id": "cmr7k0bi74rp9rx06lunyw6d0",
+    "name": "Noah Mccann",
+    "number": 12,
+    "position": "Defenders",
+    "ordinal": 4
+   },
+   {
+    "id": "cmr79ksil0noqrx06v48baj96",
+    "name": "Lucas Mauragis",
+    "number": 5,
+    "position": "Defenders",
+    "ordinal": 5
+   },
+   {
+    "id": "cmr79ksk30npgrx066uvhi5j0",
+    "name": "Chris Donnell",
+    "number": 8,
+    "position": "Midfielders",
+    "ordinal": 6
+   },
+   {
+    "id": "cmr79ksk50npirx06l7qgurxn",
+    "name": "Haine Eames",
+    "number": 6,
+    "position": "Midfielders",
+    "ordinal": 7
+   },
+   {
+    "id": "cmr79ksis0nourx06yk5r35r3",
+    "name": "Arthur De Lima",
+    "number": 22,
+    "position": "Forwards",
+    "ordinal": 8
+   },
+   {
+    "id": "cmr79ksio0nosrx063k26xzuo",
+    "name": "Bailey Brandtman",
+    "number": 37,
+    "position": "Forwards",
+    "ordinal": 9
+   },
+   {
+    "id": "cmr79ksid0nokrx06cly7q8vc",
+    "name": "Ali Auglah",
+    "number": 72,
+    "position": "Forwards",
+    "ordinal": 10
+   },
+   {
+    "id": "cmr79ksjq0np8rx06iv01j735",
+    "name": "Oliver Lavale",
+    "number": 9,
+    "position": "Forwards",
+    "ordinal": 11
+   }
+  ],
+  "away": [
+   {
+    "id": "cmr79krxs0nd4rx069ateq034",
+    "name": "James Nieuwenhuizen",
+    "number": 40,
+    "position": "Goalkeepers",
+    "ordinal": 1
+   },
+   {
+    "id": "cmr79kryb0ndgrx06cbkynne1",
+    "name": "Nathaniel Atkinson",
+    "number": 13,
+    "position": "Defenders",
+    "ordinal": 2
+   },
+   {
+    "id": "cmtyvhtkm4ny8pf07urhcvuex",
+    "name": "Julio Cascante",
+    "number": 18,
+    "position": "Defenders",
+    "ordinal": 3
+   },
+   {
+    "id": "cmr79krz20ndyrx068z5dxd5r",
+    "name": "Harrison Delbridge",
+    "number": 2,
+    "position": "Defenders",
+    "ordinal": 4
+   },
+   {
+    "id": "cmr79kryh0ndkrx06imd3m2he",
+    "name": "Aziz Behich",
+    "number": 16,
+    "position": "Defenders",
+    "ordinal": 5
+   },
+   {
+    "id": "cmr7wu42t9m81rx06vg7nn9vl",
+    "name": "Matheus Rossetto",
+    "number": 5,
+    "position": "Midfielders",
+    "ordinal": 6
+   },
+   {
+    "id": "cmr79ks0e0nemrx063qyvoj4n",
+    "name": "Besian Kutleshi",
+    "number": 14,
+    "position": "Midfielders",
+    "ordinal": 7
+   },
+   {
+    "id": "cmr7bf50c141zrx06yecrgr39",
+    "name": "Awer Mabil",
+    "number": 11,
+    "position": "Forwards",
+    "ordinal": 8
+   },
+   {
+    "id": "cmr7huzs03u6jrx06ul0lpysv",
+    "name": "Emiliano Marcondes",
+    "number": 10,
+    "position": "Midfielders",
+    "ordinal": 9
+   },
+   {
+    "id": "cmsvayq6gbk5xpg07jlu0rfq4",
+    "name": "Roland Ballah",
+    "number": 39,
+    "position": "Forwards",
+    "ordinal": 10
+   },
+   {
+    "id": "cmr79ks0o0nesrx06yh7bw5x0",
+    "name": "Kavian Rahmani",
+    "number": 24,
+    "position": "Midfielders",
+    "ordinal": 11
+   }
+  ],
+  "homeSubs": [
+   {
+    "id": "cmr79kshc0nnyrx06z6mwhjif",
+    "name": "Jai Ajanovic",
+    "number": 50,
+    "position": "Goalkeepers",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79kskl0npsrx06l3all8ow",
+    "name": "Harrison Steele",
+    "number": 16,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79ku590ocjrx06qg1xfi12",
+    "name": "Presley Ortiz",
+    "number": 17,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtyvhpc63u8qpf07f274fy3b",
+    "name": "Alexander Bolton",
+    "number": 39,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmtyvhuli4wiopf07nh2znkeq",
+    "name": "Shumba Mutokoyi",
+    "number": 41,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cms1aj9ej7ng8kw068vgbpswo",
+    "name": "Luke Becvinovski",
+    "number": 43,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cms1aj9mv7ngskw066epzsm6y",
+    "name": "Oliver Ocarroll",
+    "number": 44,
+    "position": "Midfielders",
+    "ordinal": 0
+   }
+  ],
+  "awaySubs": [
+   {
+    "id": "cmr79krp70n8erx06cuw2oky9",
+    "name": "Macklin Freke",
+    "number": 1,
+    "position": "Goalkeepers",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79kryo0ndorx06b900twk7",
+    "name": "Liam Bonetig",
+    "number": 4,
+    "position": "Defenders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79kryv0ndurx06971fffdt",
+    "name": "Mathew Leckie",
+    "number": 7,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79kryp0ndqrx06vqadyyvx",
+    "name": "Max Caputo",
+    "number": 9,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79krxm0nd2rx06b7enc011",
+    "name": "Alessandro Lopane",
+    "number": 21,
+    "position": "Midfielders",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79ks280nfsrx06f32fnbrf",
+    "name": "Beckham Baker",
+    "number": 38,
+    "position": "Forwards",
+    "ordinal": 0
+   },
+   {
+    "id": "cmr79kryd0ndirx06xwpxjttd",
+    "name": "Lawrence Wong",
+    "number": 41,
+    "position": "Midfielders",
+    "ordinal": 0
+   }
+  ]
+ },
+ "stats": [
+  {
+   "label": "Corners",
+   "labelFa": "کرنر",
+   "home": "1",
+   "away": "6"
+  },
+  {
+   "label": "Throw In",
+   "labelFa": "Throw In",
+   "home": "0",
+   "away": "0"
+  },
+  {
+   "label": "Free Kick",
+   "labelFa": "Free Kick",
+   "home": "0",
+   "away": "0"
+  },
+  {
+   "label": "Goal Kick",
+   "labelFa": "Goal Kick",
+   "home": "0",
+   "away": "0"
+  },
+  {
+   "label": "Penalty",
+   "labelFa": "Penalty",
+   "home": "1",
+   "away": "0"
+  },
+  {
+   "label": "Substitution",
+   "labelFa": "Substitution",
+   "home": "3",
+   "away": "1"
+  },
+  {
+   "label": "Attacks",
+   "labelFa": "Attacks",
+   "home": "56",
+   "away": "64"
+  },
+  {
+   "label": "Dangerous Attacks",
+   "labelFa": "Dangerous Attacks",
+   "home": "17",
+   "away": "37"
+  }
+ ],
+ "h2h": []
+}

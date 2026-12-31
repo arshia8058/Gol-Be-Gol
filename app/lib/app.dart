@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'core/nav.dart';
 import 'core/theme.dart';
 import 'data/store.dart';
+import 'data/updater.dart';
+import 'ui/fantasy_page.dart';
 import 'ui/favorites_page.dart';
 import 'ui/home_page.dart';
+import 'ui/news_page.dart';
 import 'ui/search_page.dart';
-import 'ui/settings_page.dart';
+import 'ui/update_dialog.dart';
 
 class GolBeGolApp extends StatelessWidget {
   const GolBeGolApp({super.key, required this.state});
@@ -21,6 +27,7 @@ class GolBeGolApp extends StatelessWidget {
           return MaterialApp(
             title: state.s.appName,
             debugShowCheckedModeBanner: false,
+            navigatorKey: navigatorKey,
             theme: golTheme(dark: false),
             darkTheme: golTheme(dark: true),
             themeMode: state.themeMode,
@@ -47,8 +54,10 @@ class GolBeGolApp extends StatelessWidget {
   }
 }
 
-/// Bottom-navigation shell. Pages stay alive in an IndexedStack so scroll
-/// position and loaded data survive tab switches.
+/// Bottom-navigation shell: Home, News, Fantasy, Search, Favorites.
+/// Settings and the local profile live behind the home header icons, so
+/// five tabs stay uncrowded. Pages stay alive in an IndexedStack so
+/// scroll position and loaded data survive tab switches.
 class _Shell extends StatefulWidget {
   const _Shell();
   @override
@@ -59,17 +68,33 @@ class _ShellState extends State<_Shell> {
   int _index = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // Throttled (12h) in-app update check on launch.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final release = await updater.checkOnLaunch();
+      if (release == null || !mounted) return;
+      unawaited(showUpdateDialog(context, release));
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = context.app.s;
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          HomePage(),
-          SearchPage(),
-          FavoritesPage(),
-          SettingsPage(),
-        ],
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: IndexedStack(
+          key: const ValueKey('shell'),
+          index: _index,
+          children: const [
+            HomePage(),
+            NewsPage(),
+            FantasyPage(),
+            SearchPage(),
+            FavoritesPage(),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
@@ -81,6 +106,16 @@ class _ShellState extends State<_Shell> {
             label: s.home,
           ),
           NavigationDestination(
+            icon: const Icon(Icons.newspaper_outlined),
+            selectedIcon: const Icon(Icons.newspaper_rounded),
+            label: s.news,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.emoji_events_outlined),
+            selectedIcon: const Icon(Icons.emoji_events_rounded),
+            label: s.fantasy,
+          ),
+          NavigationDestination(
             icon: const Icon(Icons.search_rounded),
             label: s.search,
           ),
@@ -88,11 +123,6 @@ class _ShellState extends State<_Shell> {
             icon: const Icon(Icons.star_border_rounded),
             selectedIcon: const Icon(Icons.star_rounded),
             label: s.favorites,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings_rounded),
-            label: s.settings,
           ),
         ],
       ),
